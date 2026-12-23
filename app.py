@@ -2230,7 +2230,7 @@ LEGAL = """
       <li><b>Withdrawal of consent</b> at any time, for processing based on consent. Withdrawing does not affect processing done before.</li>
       <li><b>Complaint to a supervisory authority.</b> In Colombia this is the Superintendencia de Industria y Comercio (<a href="https://www.sic.gov.co" target="_blank" rel="noopener">sic.gov.co</a>).</li>
     </ul>
-    <p>To exercise any of these rights you can contact us through the GitHub page linked below. Because 24Brief does not keep an account database, in practice the data we hold is limited to the session cookie in your browser and, in the local version, the flight-plan cache on the owner's computer; signing out and clearing cookies and local storage removes your data from your browser.</p>
+    <p>To exercise any of these rights you can email <a href="mailto:isaacaviador1@gmail.com">isaacaviador1@gmail.com</a> or contact us through the GitHub page linked below. Because 24Brief does not keep an account database, in practice the data we hold is limited to the session cookie in your browser and, in the local version, the flight-plan cache on the owner's computer; signing out and clearing cookies and local storage removes your data from your browser.</p>
 
     <h2>9. Children</h2>
     <p>24Brief is not directed at children under 13 (or the minimum age required to use Discord or Roblox in your country).</p>
@@ -2239,7 +2239,7 @@ LEGAL = """
     <p>This policy may be updated from time to time; the date at the top shows the latest version.</p>
 
     <h2>11. Contact</h2>
-    <p>Questions about privacy can be raised on the project's GitHub page: <a href="https://github.com/isaac-9995/24brief/issues" target="_blank" rel="noopener">github.com/isaac-9995/24brief</a>.</p>
+    <p>Questions about privacy can be sent by email to <a href="mailto:isaacaviador1@gmail.com">isaacaviador1@gmail.com</a> or raised on the project's GitHub page: <a href="https://github.com/isaac-9995/24brief/issues" target="_blank" rel="noopener">github.com/isaac-9995/24brief</a>.</p>
   </div>
   {% else %}
   <h1>Terms of <em>Service</em></h1>
@@ -2281,7 +2281,7 @@ LEGAL = """
     <p>These terms may be updated from time to time; the date at the top shows the latest version. Continuing to use 24Brief after a change means you accept the updated terms.</p>
 
     <h2>10. Contact</h2>
-    <p>Questions about these terms can be raised on the project's GitHub page: <a href="https://github.com/isaac-9995/24brief/issues" target="_blank" rel="noopener">github.com/isaac-9995/24brief</a>.</p>
+    <p>Questions about these terms can be sent by email to <a href="mailto:isaacaviador1@gmail.com">isaacaviador1@gmail.com</a> or raised on the project's GitHub page: <a href="https://github.com/isaac-9995/24brief/issues" target="_blank" rel="noopener">github.com/isaac-9995/24brief</a>.</p>
   </div>
   {% endif %}
 </main>
