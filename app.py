@@ -31,6 +31,45 @@ DC_USUARIO = "https://discord.com/api/users/@me"
 DC_GREMIOS = "https://discord.com/api/users/@me/guilds"
 DC_MIEMBRO = "https://discord.com/api/users/@me/guilds/{}/member"
 
+# PTFS airports missing from AeroNav NAV_AIRPORTS, positioned from the AeroNav enroute chart symbols
+AEROPUERTOS_EXTRA = {
+    "IBAR": [27901, 37933],
+    "ITEY": [-41098, -9363],
+    "IBRD": [-1104, -39006],
+    "IUFO": [9204, -4581],
+}
+
+# AeroNav enroute chart airspace boundaries (sector pair labels), digitized in map coordinates
+SECTORES_AIRE = [
+    [[-27731, -45701], [-18184, -13121], [-16497, -16960], [9135, -16960], [9081, -45701]],
+    [[-18184, -13121], [-22605, -2417], [-30365, 4157]],
+    [[-30365, 4157], [-30365, 19864], [-30365, 23354]],
+    [[-48686, 15447], [-48686, 13878], [-45258, 14221], [-43687, 14512], [-30365, 19864]],
+    [[-24364, 45882], [-30365, 23354], [-23035, 30393], [-23035, 45882]],
+    [[311, 45882], [-22605, -2417], [-7445, 2004], [7099, 6251], [8029, 7996], [8960, 9800], [9891, 11545], [10822, 13290], [11520, 15326], [11985, 16955], [12451, 18700], [12916, 20504], [13149, 21900], [13323, 22714], [13381, 23412], [13498, 23994], [13730, 25158], [13847, 26321], [14079, 27659], [13149, 28299], [11752, 28997], [9425, 30219], [7099, 31382], [4772, 32604], [2677, 33535], [2677, 45882]],
+    [[13323, 22714], [21642, 20504], [33277, 17246]],
+    [[47232, 21700], [33277, 17246], [33858, 17828], [36185, 19922], [38512, 21144], [40839, 21667], [43166, 22133], [45493, 22598], [47232, 23033]],
+    [[16732, -5325], [18966, -3289], [20362, -2068], [21758, -788], [28739, 6717], [30135, 8229], [31531, 9800], [31648, 10032], [31648, 11894], [31764, 12825], [31764, 13756], [31881, 14686], [31881, 15850], [33277, 17246]],
+    [[47232, -17402], [9135, -16960], [13381, -14982], [13730, -14633], [16814, -5325], [16732, -5325], [21875, -8234], [23387, -8234], [26296, -8234], [29205, -8176], [32113, -9630], [35022, -11725], [37931, -13761], [40839, -14982], [43748, -16611], [46657, -17833], [47232, -17821]],
+]
+
+ETIQUETAS_AIRE = [
+    ["TOKYO / KEFLAVIK", -24199, -27199, 73.7],
+    ["PERTH / TOKYO", 8262, -30689, 90.0],
+    ["TOKYO / BARTHÉLEMY", -8608, -18356, 0.0],
+    ["KEFLAVIK / BARTHÉLEMY", -21058, -7187, -67.5],
+    ["KEFLAVIK / ROCKFORD", -26061, 492, -40.3],
+    ["BARTHÉLEMY / ROCKFORD", -9539, 957, 16.3],
+    ["KEFLAVIK / SAUTHAMPTONA", -38277, 15617, 21.8],
+    ["SAUTHAMPTONA / ROCKFORD", -23850, 38538, 90.0],
+    ["ROCKFORD / LARNACA", 1863, 42377, 90.0],
+    ["BARTHÉLEMY / LARNACA", 23038, 18991, -15.3],
+    ["IZOLIRANI / BARTHÉLEMY", 26529, 4448, 45.7],
+    ["PERTH / IZOLIRANI", 37698, -12655, -30.1],
+    ["IZOLIRANI / LARNACA", 41654, 20736, 11.9],
+    ["PERTH / BARTHÉLEMY", 13847, -10677, 71.0],
+]
+
 
 def discord_cfg():
     cfg = {
@@ -553,7 +592,7 @@ def aeronav():
             _aero.update(
                 t=ahora,
                 airports=aeropuertos,
-                nav=json.loads(_bloque(texto, "const NAV_AIRPORTS", "{", "}")),
+                nav={**json.loads(_bloque(texto, "const NAV_AIRPORTS", "{", "}")), **AEROPUERTOS_EXTRA},
                 fixes=json.loads(_bloque(texto, "const NAV_FIXES", "{", "}")),
                 proc=procs,
                 world=mundo,
@@ -595,6 +634,10 @@ NOMBRES_DISCORD = {
     "IHEN": "Hentsridge Airfield",
     "ISKP": "Skopelos",
     "IBLT": "Boltic Airfield",
+    "IBAR": "Barra",
+    "ITEY": "Pingeyri",
+    "IBRD": "Bird Island",
+    "IUFO": "UFO Base",
 }
 
 
@@ -1149,6 +1192,7 @@ PAGINA = """
   .fplan-rmk b { display: inline; margin: 0; font: inherit; letter-spacing: inherit; color: #d4d4d8; font-weight: 600; }
   .leyenda { display: flex; gap: 14px; font-size: 11.5px; color: var(--ink2); flex-wrap: wrap; }
   .pt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; box-shadow: 0 0 0 1px var(--ring); }
+  .lin { display: inline-block; width: 16px; height: 0; border-top: 2px dashed #0ea5e9; margin-right: 6px; vertical-align: middle; }
   .planes-estado { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); margin: 10px 0 0; }
   .planes-estado.on { color: var(--sky); }
   .nota-mapa { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
@@ -1380,6 +1424,7 @@ PAGINA = """
           <span><i class="pt" style="background:#ef4444"></i>Emergency</span>
           <span><i class="pt" style="background:#38bdf8"></i>Flight plan filed</span>
           <span><i class="pt" style="background:#f6be00"></i>Your flight</span>
+          <span><i class="lin"></i>Airspace boundary</span>
         </div>
         <span class="suave" style="letter-spacing:.04em">24data &middot; AeroNav map</span>
       </div>
@@ -1482,6 +1527,8 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   let planes = {};
 
   const aeropuertos = MAPA.aeropuertos || {};
+  const aire = MAPA.aire || [];
+  const sectores = MAPA.sectores || [];
   const plan = MAPA.plan;
   const planCall = plan && plan.callsign ? plan.callsign.toUpperCase() : '';
   const indice = {};
@@ -1571,6 +1618,41 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
     capa(z);
     ctx.fillStyle = 'rgba(10, 10, 10, 0.32)';
     ctx.fillRect(0, 0, ancho, alto);
+
+    if (aire.length) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.8)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([7, 5]);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      aire.forEach(function (linea) {
+        ctx.beginPath();
+        linea.forEach(function (p, i) {
+          const xy = proy(p);
+          if (i) ctx.lineTo(xy[0], xy[1]); else ctx.moveTo(xy[0], xy[1]);
+        });
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+    if (sectores.length && vista.k >= 0.008) {
+      ctx.save();
+      ctx.font = '600 8.5px "JetBrains Mono", Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+      sectores.forEach(function (s) {
+        const xy = proy([s[1], s[2]]);
+        if (xy[0] < -90 || xy[1] < -20 || xy[0] > ancho + 90 || xy[1] > alto + 20) return;
+        ctx.save();
+        ctx.translate(xy[0], xy[1]);
+        ctx.rotate(s[3] * Math.PI / 180);
+        ctx.fillText(s[0], 0, 0);
+        ctx.restore();
+      });
+      ctx.restore();
+    }
 
     if (plan && plan.ruta && plan.ruta.length > 1) {
       ctx.save();
@@ -2391,7 +2473,7 @@ def inicio():
     aero = aeronav()
     discord = session.get("discord") if isinstance(session.get("discord"), dict) else None
     yo = str(discord.get("roblox") or "") if discord else ""
-    mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo}
+    mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE}
     campos = ("callsign", "avion", "origen", "destino", "nivel")
     if not all(plan.get(c) for c in campos):
         return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, yo=yo)
