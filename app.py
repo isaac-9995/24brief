@@ -1227,6 +1227,7 @@ PAGINA = """
   .aero-pill img { width: 26px; height: 26px; object-fit: contain; border-radius: 6px; background: #fff; display: block; border: 1px solid var(--line); }
   .aero-pill b { color: var(--ink); font-weight: 700; }
   .aero-pill:hover { background: var(--surface); color: var(--ink); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .header-izq { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .header-der { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .dc-pill svg { width: 20px; height: 20px; color: #5865f2; flex-shrink: 0; }
   .dc-pill:hover { border-color: #5865f2; }
@@ -1237,47 +1238,49 @@ PAGINA = """
   .avatar-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
   .avatar-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .avatar-fb { font-size: 16px; font-weight: 800; color: var(--ink); }
-  .cuenta-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; min-width: 212px; padding: 6px; border-radius: 12px; background: #141414; border: 1px solid #2a2a2a; box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
-  .cuenta-op { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: #e8e8e8; font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; text-align: left; white-space: nowrap; }
+  .cuenta-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; min-width: 216px; padding: 6px; border-radius: 12px; background: var(--paper2); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--shadow-card); }
+  .cuenta-op { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink2); font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; text-align: left; white-space: nowrap; }
   .cuenta-op svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .cuenta-op:hover { background: #262626; color: #fff; }
-  .cuenta-op.salir { color: #f87171; }
-  .cuenta-op.salir:hover { background: rgba(248, 113, 113, .12); color: #fca5a5; }
-  .cuenta-fondo { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, .62); backdrop-filter: blur(3px); }
-  .cuenta-modal { display: flex; width: min(920px, 100%); min-height: 520px; max-height: 90vh; border-radius: 16px; overflow: hidden; background: #141414; color: #f0f0f0; border: 1px solid #262626; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
-  .cuenta-lado { width: 236px; flex-shrink: 0; padding: 28px 20px; background: #171717; border-right: 1px solid #232323; display: flex; flex-direction: column; }
-  .cuenta-lado h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
-  .cuenta-lado p { margin: 6px 0 26px; font-size: 12.5px; color: #9a9a9a; line-height: 1.45; }
-  .cuenta-tab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; margin-bottom: 4px; border: 0; border-radius: 8px; background: transparent; color: #b9b9b9; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
+  .cuenta-op:hover { background: var(--paper3); color: var(--ink); }
+  .cuenta-op.salir { position: relative; margin-top: 6px; color: var(--danger); }
+  .cuenta-op.salir::before { content: ""; position: absolute; left: 8px; right: 8px; top: -4px; border-top: 1px dashed var(--line); }
+  .cuenta-op.salir:hover { background: var(--paper3); color: var(--danger); }
+  .cuenta-fondo { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(12, 19, 34, .55); backdrop-filter: blur(4px); }
+  .cuenta-modal { display: flex; width: min(920px, 100%); min-height: 520px; max-height: 90vh; border-radius: 16px; overflow: hidden; background: var(--paper2); color: var(--ink); border: 2px solid var(--ink); box-shadow: 7px 7px 0 var(--shadow-card); }
+  .cuenta-lado { width: 236px; flex-shrink: 0; padding: 28px 20px; background: var(--paper3); border-right: 1.5px solid var(--ink); display: flex; flex-direction: column; }
+  .cuenta-lado h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+  .cuenta-lado p { margin: 6px 0 26px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .cuenta-tab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; margin-bottom: 4px; border: 1.5px solid transparent; border-radius: 9px; background: transparent; color: var(--ink2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
   .cuenta-tab svg { width: 18px; height: 18px; flex-shrink: 0; }
-  .cuenta-tab:hover { background: #202020; color: #fff; }
-  .cuenta-tab.activo { color: #ffc93c; }
-  .cuenta-panel { position: relative; flex: 1; min-width: 0; padding: 30px 40px 36px; overflow-y: auto; }
-  .cuenta-panel h4 { margin: 0 0 30px; font-size: 21px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
-  .cuenta-x { position: absolute; top: 16px; right: 18px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #bbb; font-size: 24px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
-  .cuenta-x:hover { background: #232323; color: #fff; }
-  .cuenta-fila { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; min-height: 52px; }
-  .cuenta-k { font-size: 14px; font-weight: 700; color: #f2f2f2; }
-  .cuenta-v { font-size: 14px; color: #d6d6d6; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+  .cuenta-tab:hover { background: var(--surface); color: var(--ink); }
+  .cuenta-tab.activo { color: var(--magenta); background: var(--magenta-soft); border-color: var(--magenta-line); }
+  .cuenta-panel { position: relative; flex: 1; min-width: 0; padding: 30px 40px 36px; overflow-y: auto; background: var(--paper2); }
+  .cuenta-panel h4 { margin: 0 44px 10px 0; padding-bottom: 14px; border-bottom: 2px solid var(--ink); font-size: 22px; font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+  .cuenta-x { position: absolute; top: 16px; right: 18px; width: 34px; height: 34px; border: 1.5px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+  .cuenta-x:hover { background: var(--surface); border-color: var(--ink); color: var(--ink); }
+  .cuenta-fila { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; min-height: 52px; border-bottom: 1px dashed var(--line); }
+  .cuenta-fila:last-child { border-bottom: 0; }
+  .cuenta-k { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .cuenta-v { font-size: 14px; color: var(--ink2); min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
   .cuenta-v.perfil-v { display: flex; flex-direction: row; align-items: center; gap: 12px; }
-  .perfil-v img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: #2a2a2a; flex-shrink: 0; display: block; }
-  .perfil-v b { font-size: 14.5px; font-weight: 700; color: #fff; }
-  .cuenta-accion { justify-self: end; font-size: 13.5px; font-weight: 700; color: #ffc93c; text-decoration: none; white-space: nowrap; }
+  .perfil-v img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: var(--paper3); border: 1.5px solid var(--ink); flex-shrink: 0; display: block; }
+  .perfil-v b { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+  .cuenta-accion { justify-self: end; font-size: 13.5px; font-weight: 700; color: var(--magenta); text-decoration: none; white-space: nowrap; }
   .cuenta-accion:hover { text-decoration: underline; }
-  .cuenta-nota { justify-self: end; font-size: 11.5px; color: #8a8a8a; text-align: right; max-width: 190px; }
-  .cuenta-vacio { font-style: normal; color: #8a8a8a; }
+  .cuenta-nota { justify-self: end; font-size: 11.5px; color: var(--muted); text-align: right; max-width: 190px; }
+  .cuenta-vacio { font-style: normal; color: var(--muted); }
   .cuenta-v .disc-ico { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; margin-right: 6px; color: #5865f2; }
-  .dev-linea { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #a3a3a3; }
+  .dev-linea { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
   .dev-linea + .dev-linea { margin-top: 3px; }
-  .dev-punto { width: 22px; height: 15px; border-radius: 3px; background: #1f1f1f; border: 1px solid #3a3a3a; display: inline-block; flex-shrink: 0; }
-  .dev-so { font-size: 14px; font-weight: 700; color: #fff; }
-  .dev-badge { font-style: normal; font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 5px; background: #ffc93c; color: #141414; }
-  .cuenta-peligro { color: #f87171; font-weight: 600; text-decoration: none; }
+  .dev-punto { width: 22px; height: 15px; border-radius: 3px; background: var(--surface); border: 1.5px solid var(--ink); display: inline-block; flex-shrink: 0; }
+  .dev-so { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .dev-badge { font-style: normal; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 5px; background: var(--magenta-fill); color: #fff; }
+  .cuenta-peligro { color: var(--danger); font-weight: 600; text-decoration: none; }
   .cuenta-peligro:hover { text-decoration: underline; }
   .cuenta-pop[hidden], .cuenta-fondo[hidden], .cuenta-vista[hidden] { display: none; }
   @media (max-width: 680px) {
     .cuenta-modal { flex-direction: column; min-height: 0; }
-    .cuenta-lado { width: 100%; padding: 18px 20px 12px; border-right: 0; border-bottom: 1px solid #232323; }
+    .cuenta-lado { width: 100%; padding: 18px 20px 12px; border-right: 0; border-bottom: 1.5px solid var(--ink); }
     .cuenta-lado p { margin-bottom: 12px; }
     .cuenta-panel { padding: 22px 20px 26px; }
     .cuenta-fila { grid-template-columns: 108px minmax(0, 1fr); }
@@ -1456,15 +1459,17 @@ PAGINA = """
 </head>
 <body>
 <header>
-  <a class="marca" href="/">
-    <img class="logo-badge" src="/logo.png" alt="24Brief logo">
-    <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
-  </a>
-  <div class="header-der">
+  <div class="header-izq">
+    <a class="marca" href="/">
+      <img class="logo-badge" src="/logo.png" alt="24Brief logo">
+      <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
+    </a>
     <a class="aero-pill" href="https://aeronav.space" target="_blank" rel="noopener">
       <img src="https://aeronav.space/assets/logo-mark.webp" alt="AeroNav">
       <span>Powered by <b>AeroNav Charts</b></span>
     </a>
+  </div>
+  <div class="header-der">
     {% if discord %}
     <div class="cuenta-mn" id="cuentaMn">
       <button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="true" aria-expanded="false" aria-controls="cuentaPop" title="Account">
@@ -2886,6 +2891,7 @@ INICIO = """
   .marca-txt { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
   .marca-txt i { font-style: normal; color: var(--magenta); }
   .marca-txt small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+  .header-izq { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .header-der { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none; transition: background .15s, color .15s, transform .15s, box-shadow .12s; white-space: nowrap; box-shadow: 2px 2px 0 var(--shadow-soft); }
   .pill:hover { background: var(--ink); color: var(--paper); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
@@ -2971,15 +2977,17 @@ INICIO = """
 </head>
 <body>
 <header>
-  <a class="marca" href="/">
-    <img class="logo-badge" src="/logo.png" alt="24Brief logo">
-    <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
-  </a>
-  <div class="header-der">
+  <div class="header-izq">
+    <a class="marca" href="/">
+      <img class="logo-badge" src="/logo.png" alt="24Brief logo">
+      <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
+    </a>
     <a class="aero-pill" href="https://aeronav.space" target="_blank" rel="noopener">
       <img src="https://aeronav.space/assets/logo-mark.webp" alt="AeroNav">
       <span>Powered by <b>AeroNav Charts</b></span>
     </a>
+  </div>
+  <div class="header-der">
     <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
     <button type="button" class="tema-btn" id="temaBtn" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
       <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></svg>
