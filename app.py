@@ -2218,13 +2218,27 @@ LEGAL = """
     <h2>7. Your choices</h2>
     <p>You can use 24Brief without signing in, sign out at any time, clear cookies and clear local storage. Because there is no account database, there is nothing stored about you on the server to request or download.</p>
 
-    <h2>8. Children</h2>
+    <h2>8. Your rights</h2>
+    <p>Depending on where you live, you may have additional rights over your personal data. In Colombia, for example, your personal data is protected by the Habeas Data law (Law 1581 of 2012) and Decree 1377 of 2013, and you have the following rights over your personal data:</p>
+    <ul>
+      <li><b>Access</b> to the personal data we hold about you, and a copy of it.</li>
+      <li><b>Rectification</b> of inaccurate or incomplete data.</li>
+      <li><b>Erasure</b> of your data, subject to the limits below.</li>
+      <li><b>Restriction</b> of processing in certain cases.</li>
+      <li><b>Portability</b> of data you provided to us, in a commonly used format.</li>
+      <li><b>Objection</b> to processing based on our legitimate interests.</li>
+      <li><b>Withdrawal of consent</b> at any time, for processing based on consent. Withdrawing does not affect processing done before.</li>
+      <li><b>Complaint to a supervisory authority.</b> In Colombia this is the Superintendencia de Industria y Comercio (<a href="https://www.sic.gov.co" target="_blank" rel="noopener">sic.gov.co</a>).</li>
+    </ul>
+    <p>To exercise any of these rights you can contact us through the GitHub page linked below. Because 24Brief does not keep an account database, in practice the data we hold is limited to the session cookie in your browser and, in the local version, the flight-plan cache on the owner's computer; signing out and clearing cookies and local storage removes your data from your browser.</p>
+
+    <h2>9. Children</h2>
     <p>24Brief is not directed at children under 13 (or the minimum age required to use Discord or Roblox in your country).</p>
 
-    <h2>9. Changes to this policy</h2>
+    <h2>10. Changes to this policy</h2>
     <p>This policy may be updated from time to time; the date at the top shows the latest version.</p>
 
-    <h2>10. Contact</h2>
+    <h2>11. Contact</h2>
     <p>Questions about privacy can be raised on the project's GitHub page: <a href="https://github.com/isaac-9995/24brief/issues" target="_blank" rel="noopener">github.com/isaac-9995/24brief</a>.</p>
   </div>
   {% else %}
