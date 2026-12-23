@@ -2809,13 +2809,8 @@ INICIO = """
       <span class="yo-inicial">{{ discord.nombre[:1]|upper }}</span>
       <span>Signed in as <b>{{ discord.nombre }}</b> &middot; Sign out</span>
     </a>
-    {% else %}
-    <a class="aero-pill dc-pill" href="/login" title="Sign in with Discord">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
-      <span>Sign in with Discord</span>
-    </a>
     {% endif %}
-    <a class="pill amber" href="/app">Pilot Client &#8594;</a>
+    <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
     <button type="button" class="tema-btn" id="temaBtn" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
       <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></svg>
       <svg class="ico-luna" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
@@ -2829,8 +2824,7 @@ INICIO = """
     <h1>Flight dispatch,<br><em>briefed in seconds.</em></h1>
     <p>24Brief is the briefing and dispatch hub for the ATC24 community on PTFS: automatic routes, AeroNav charts, a SimBrief-style OFP and live traffic from 24data, all inside the pilot client.</p>
     <div class="acciones">
-      <a class="pill amber" href="/app">Open Pilot Client &#8594;</a>
-      {% if not discord %}<a class="pill" href="/login">Sign in with Discord</a>{% endif %}
+      <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
       <a class="pill" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
     </div>
     <p class="nota">Powered by AeroNav Charts</p>
@@ -2895,7 +2889,7 @@ INICIO = """
       <h3>Ready for your next flight?</h3>
       <p>Nothing to install. Discord sign-in is required and limited to ATC24 members.</p>
     </div>
-    <a class="pill amber" href="/app">Open Pilot Client &#8594;</a>
+    <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
   </div>
 </section>
 
