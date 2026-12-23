@@ -1,6 +1,7 @@
 import datetime
 import hashlib
 import heapq
+import html
 import json
 import math
 import os
@@ -8,6 +9,7 @@ import re
 import secrets
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode
 
 import requests
@@ -23,6 +25,9 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 API = "https://24data.ptfs.app"
 AERONAV = "https://aeronav.space"
+# Public Google Drive folder "Aeronav Charts Data WEBSITE": one folder per ICAO airport
+DRIVE_CARPETA = "1LgaFuNboU7XOnN0sHTd53gWDJXO8K9RR"
+DRIVE_URL = "https://drive.google.com/drive/folders/" + DRIVE_CARPETA
 TTL = {"/acft-data": 3, "/controllers": 6, "/atis": 6}
 STUDS_PER_NM = 3307.14286
 DC_AUTORIZAR = "https://discord.com/oauth2/authorize"
@@ -545,11 +550,19 @@ def _carta_proc(cartas, categoria, nombre):
     if not nombre:
         return None
     palabras = nombre.upper().split()
-    for carta in cartas or []:
-        if carta.get("category") != categoria:
-            continue
-        if carta.get("title", "").upper().split()[: len(palabras)] == palabras:
-            return carta
+
+    def simple(palabra):
+        return re.sub(r"(.)\1+", r"\1", palabra)
+
+    for exacto in (True, False):
+        for carta in cartas or []:
+            if carta.get("category") != categoria:
+                continue
+            titulo = carta.get("title", "").upper().split()[: len(palabras)]
+            if exacto and titulo == palabras:
+                return carta
+            if not exacto and [simple(p) for p in titulo] == [simple(p) for p in palabras]:
+                return carta
     return None
 
 
@@ -565,6 +578,169 @@ def _img_carta(link):
     return f"https://lh3.googleusercontent.com/d/{did}" if did else ""
 
 
+_DRIVE_UA = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+}
+_DRIVE_CATEGORIA = {
+    "Approach": "APP",
+    "Reference": "REF",
+    "SID": "SID",
+    "STAR": "STAR",
+    "Taxi": "TAXI",
+    "SIDs": "SID",
+    "STARs": "STAR",
+}
+# Root Drive folders that are not per-airport: keyword in file name -> (ICAO, chart id, title)
+_DRIVE_SOP = [
+    ("rockford", "IRFD", "SOP", "ROCKFORD SOP"),
+    ("grindavik", "IGRV", "SOP", "GRINDAVIK SOP"),
+    ("larnaca", "ILAR", "SOP", "LARNACA SOP"),
+    ("per-zlr", "IPPH", "LOA", "PER-ZLR LOA"),
+    ("perth", "IPPH", "SOP", "PERTH SOP"),
+    ("tokyo", "ITKO", "SOP", "TOKYO SOP"),
+    ("keflavik", "IKFL", "SOP", "KEFLAVIK SOP"),
+]
+
+
+def _drive_entradas(fid):
+    r = requests.get("https://drive.google.com/embeddedfolderview", params={"id": fid}, headers=_DRIVE_UA, timeout=15)
+    r.raise_for_status()
+    salida = []
+    for m in re.finditer(r'<div class="flip-entry" id="entry-([^"]+)"(.*?)(?=<div class="flip-entry" id="entry-|\Z)', r.text, re.S):
+        bloque = m.group(2)
+        titulo = re.search(r'flip-entry-title">(.*?)</div>', bloque, re.S)
+        if not titulo:
+            continue
+        href = re.search(r'<a href="([^"]+)"', bloque)
+        href = html.unescape(href.group(1)) if href else ""
+        salida.append({
+            "id": m.group(1),
+            "nombre": html.unescape(re.sub(r"<[^>]+>", "", titulo.group(1))).strip(),
+            "carpeta": "/drive/folders/" in href,
+            "doc": "docs.google.com/" in href,
+        })
+    return salida
+
+
+def _drive_link(fid):
+    return f"https://drive.google.com/file/d/{fid}/view?usp=drive_link"
+
+
+def _drive_orden(texto):
+    return re.sub(r"\d+", lambda m: m.group(0).zfill(4), texto)
+
+
+def _drive_carta(icao, categoria, entrada):
+    base, ext = os.path.splitext(entrada["nombre"])
+    base = base.replace("\\", "").strip()
+    ext = ext.lower().lstrip(".")
+    if ext and ext not in ("png", "pdf", "jpg", "jpeg", "webp"):
+        return None
+    m = re.match(r"^(\d+-\w+)\s+(.+)$", base)
+    if m:
+        cid, titulo = m.group(1), m.group(2).strip().upper()
+    elif re.search(r"\b(SOP|LOA)\b", base.upper()):
+        cid = "LOA" if re.search(r"\bLOA\b", base.upper()) else "SOP"
+        ciudad = re.split(r"\s+(?:ATCT|SOP|LOA)\b", base.upper())[0].strip()
+        titulo = f"{ciudad} {cid}".strip()
+        categoria = "REF"
+    else:
+        return None
+    if titulo.startswith(icao + " "):
+        titulo = titulo[len(icao) + 1:]
+    return {"id": cid, "title": titulo, "category": categoria, "link": _drive_link(entrada["id"]), "ext": ext}
+
+
+def _drive_catalogo():
+    raiz = _drive_entradas(DRIVE_CARPETA)
+    aeropuertos = {}
+    for e in raiz:
+        if e["carpeta"] and re.fullmatch(r"[A-Z]{4}", e["nombre"]):
+            aeropuertos[e["nombre"]] = {
+                "icao": e["nombre"],
+                "name": NOMBRES_DISCORD.get(e["nombre"], e["nombre"]),
+                "folder": e["id"],
+                "charts": [],
+            }
+    carpetas = {e["nombre"]: e["id"] for e in raiz if e["carpeta"]}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        hijos = dict(zip(carpetas, ex.map(lambda n: _drive_entradas(carpetas[n]), list(carpetas))))
+    tareas = []
+    for nombre, lista in hijos.items():
+        if nombre in aeropuertos:
+            for h in lista:
+                if h["carpeta"] and "OBSOLETE" not in h["nombre"].upper() and h["nombre"] in _DRIVE_CATEGORIA:
+                    tareas.append((nombre, _DRIVE_CATEGORIA[h["nombre"]], h["id"]))
+        elif nombre == "ITKO New Charts":
+            for h in lista:
+                if h["carpeta"] and h["nombre"] in _DRIVE_CATEGORIA:
+                    tareas.append(("ITKO", _DRIVE_CATEGORIA[h["nombre"]], h["id"]))
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        resultados = list(ex.map(lambda t: _drive_entradas(t[2]), tareas))
+    for (icao, categoria, _fid), lista in zip(tareas, resultados):
+        for h in lista:
+            if h["carpeta"] or h["doc"]:
+                continue
+            carta = _drive_carta(icao, categoria, h)
+            if carta:
+                aeropuertos[icao]["charts"].append(carta)
+    for h in hijos.get("SOPs", []):
+        if h["carpeta"] or h["doc"]:
+            continue
+        bajo = h["nombre"].lower()
+        for clave, icao, cid, titulo in _DRIVE_SOP:
+            if clave not in bajo or icao not in aeropuertos:
+                continue
+            _, ext = os.path.splitext(h["nombre"])
+            ext = ext.lower().lstrip(".") or "pdf"
+            existente = any(c["id"] == cid and c["title"] == titulo for c in aeropuertos[icao]["charts"])
+            if not existente:
+                aeropuertos[icao]["charts"].append({"id": cid, "title": titulo, "category": "REF", "link": _drive_link(h["id"]), "ext": ext})
+            break
+    for h in hijos.get("VFR Sectionals (FAA style)", []):
+        if h["carpeta"] or h["doc"]:
+            continue
+        m = re.match(r"^([A-Z]{4})\b", h["nombre"])
+        if m and m.group(1) in aeropuertos:
+            _, ext = os.path.splitext(h["nombre"])
+            aeropuertos[m.group(1)]["charts"].append({
+                "id": "VFR",
+                "title": f"{m.group(1)} VFR SECTIONAL",
+                "category": "VFR",
+                "link": _drive_link(h["id"]),
+                "ext": ext.lower().lstrip(".") or "pdf",
+            })
+    orden = {c: i for i, (c, _) in enumerate(CATEGORIAS)}
+    for a in aeropuertos.values():
+        a["charts"].sort(key=lambda c: (orden.get(c["category"], 99), _drive_orden(c["id"])))
+    if not aeropuertos:
+        raise ValueError("Drive sin carpetas de aeropuertos")
+    return [aeropuertos[k] for k in sorted(aeropuertos)]
+
+
+def _drive_cache_ruta():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "drive24.json")
+
+
+def _drive_cache_leer():
+    try:
+        with open(_drive_cache_ruta(), encoding="utf-8") as fh:
+            datos = json.load(fh)
+        return datos if isinstance(datos, list) and datos else []
+    except (OSError, ValueError):
+        return []
+
+
+def _drive_cache_guardar(catalogo):
+    ruta = _drive_cache_ruta()
+    try:
+        with open(ruta + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(catalogo, fh, ensure_ascii=False)
+        os.replace(ruta + ".tmp", ruta)
+    except OSError:
+        pass
+
+
 def aeronav():
     with _aero_lock:
         ahora = time.time()
@@ -574,9 +750,12 @@ def aeronav():
             return _aero
         _aero["intento"] = ahora
         try:
-            datos = requests.get(AERONAV + "/js/data.js", timeout=15)
-            datos.raise_for_status()
-            aeropuertos = json.loads(_bloque(datos.text, "const AIRPORTS", "[", "]"))
+            aeropuertos = _drive_catalogo()
+            _drive_cache_guardar(aeropuertos)
+        except (requests.RequestException, ValueError, KeyError) as error:
+            print("Error Google Drive:", error)
+            aeropuertos = _drive_cache_leer() or _aero["airports"]
+        try:
             nav = requests.get(AERONAV + "/js/navdata.js", timeout=15)
             nav.raise_for_status()
             texto = nav.text
@@ -613,6 +792,7 @@ CATEGORIAS = [
     ("APP", "Approaches (APP)"),
     ("TAXI", "Ground (TAXI)"),
     ("REF", "Reference (REF)"),
+    ("VFR", "VFR sectionals"),
 ]
 
 NOMBRES_DISCORD = {
@@ -623,6 +803,7 @@ NOMBRES_DISCORD = {
     "ILAR": "Larnaca",
     "IIAB": "McConnell AFB",
     "IKFL": "Keflavik",
+    "IGRV": "Grindavik",
     "IPAP": "Paphos",
     "ISAU": "Sauthemptona",
     "IMLR": "Mellor",
@@ -1282,8 +1463,8 @@ PAGINA = """
       <h2>Route summary</h2>
       <div class="ruta">{{ plan.origen }}<div class="linea"><span class="avion">&#9992;</span></div>{{ plan.destino }}</div>
       <div class="chips">
-        {% if plan.sid %}{% if plan.sid_carta %}<a class="chip sid" href="{{ plan.sid_carta.url }}" target="_blank" rel="noopener" title="Open SID {{ plan.sid_carta.titulo }} chart in AeroNav">SID &middot; {{ plan.sid }} <span class="ext">&#8599;</span></a>{% else %}<span class="chip sid">SID &middot; {{ plan.sid }}</span>{% endif %}{% endif %}
-        {% if plan.star %}{% if plan.star_carta %}<a class="chip star" href="{{ plan.star_carta.url }}" target="_blank" rel="noopener" title="Open STAR {{ plan.star_carta.titulo }} chart in AeroNav">STAR &middot; {{ plan.star }} <span class="ext">&#8599;</span></a>{% else %}<span class="chip star">STAR &middot; {{ plan.star }}</span>{% endif %}{% endif %}
+        {% if plan.sid %}{% if plan.sid_carta %}<a class="chip sid" href="{{ plan.sid_carta.url }}" target="_blank" rel="noopener" title="Open SID {{ plan.sid_carta.titulo }} chart in Google Drive">SID &middot; {{ plan.sid }} <span class="ext">&#8599;</span></a>{% else %}<span class="chip sid">SID &middot; {{ plan.sid }}</span>{% endif %}{% endif %}
+        {% if plan.star %}{% if plan.star_carta %}<a class="chip star" href="{{ plan.star_carta.url }}" target="_blank" rel="noopener" title="Open STAR {{ plan.star_carta.titulo }} chart in Google Drive">STAR &middot; {{ plan.star }} <span class="ext">&#8599;</span></a>{% else %}<span class="chip star">STAR &middot; {{ plan.star }}</span>{% endif %}{% endif %}
         <span class="chip via">{{ plan.via }}</span>
       </div>
       <div class="datos">
@@ -1320,8 +1501,8 @@ PAGINA = """
           </a>
           {% if o.sid_carta or o.star_carta %}
           <div class="o-cartas">
-            {% if o.sid_carta %}<a href="{{ o.sid_carta.url }}" target="_blank" rel="noopener" title="Open SID {{ o.sid_carta.titulo }} chart in AeroNav">SID &middot; {{ o.sid_carta.nombre }} &middot; {{ o.sid_carta.id }} <span>&#8599;</span></a>{% endif %}
-            {% if o.star_carta %}<a class="star" href="{{ o.star_carta.url }}" target="_blank" rel="noopener" title="Open STAR {{ o.star_carta.titulo }} chart in AeroNav">STAR &middot; {{ o.star_carta.nombre }} &middot; {{ o.star_carta.id }} <span>&#8599;</span></a>{% endif %}
+            {% if o.sid_carta %}<a href="{{ o.sid_carta.url }}" target="_blank" rel="noopener" title="Open SID {{ o.sid_carta.titulo }} chart in Google Drive">SID &middot; {{ o.sid_carta.nombre }} &middot; {{ o.sid_carta.id }} <span>&#8599;</span></a>{% endif %}
+            {% if o.star_carta %}<a class="star" href="{{ o.star_carta.url }}" target="_blank" rel="noopener" title="Open STAR {{ o.star_carta.titulo }} chart in Google Drive">STAR &middot; {{ o.star_carta.nombre }} &middot; {{ o.star_carta.id }} <span>&#8599;</span></a>{% endif %}
           </div>
           {% endif %}
         </div>
@@ -1361,7 +1542,7 @@ PAGINA = """
           {% endif %}
         </div>
         <div class="bloque-aero">
-          <span class="suave">AeroNav Charts</span>
+          <span class="suave">AeroNav charts &middot; Google Drive</span>
           {% if a.cartas %}
           <div class="cartas">
           {% for grupo in a.cartas %}
@@ -1374,10 +1555,10 @@ PAGINA = """
               </ul>
             </details>
           {% endfor %}
-            <a class="mas" href="https://aeronav.space/app#{{ a.codigo }}" target="_blank" rel="noopener">Open {{ a.codigo }} in AeroNav &#8599;</a>
+            <a class="mas" href="{{ a.carpeta or drive_url }}" target="_blank" rel="noopener">Open {{ a.codigo }} folder in Drive &#8599;</a>
           </div>
           {% else %}
-          <p class="vacio">No AeroNav charts for this airport. <a href="https://aeronav.space/app" target="_blank" rel="noopener">Open AeroNav &#8599;</a></p>
+          <p class="vacio">No charts for this airport in the Drive. <a href="{{ drive_url }}" target="_blank" rel="noopener">Open the Drive folder &#8599;</a></p>
           {% endif %}
         </div>
       </div>
@@ -1439,10 +1620,10 @@ PAGINA = """
     {% if route_charts %}
     <div class="tarjeta">
       <div class="cab">
-        <h2>Route charts &middot; AeroNav</h2>
-        <a class="pill" href="https://aeronav.space/app" target="_blank" rel="noopener">AeroNav &#8599;</a>
+        <h2>Route charts &middot; Google Drive</h2>
+        <a class="pill" href="{{ drive_url }}" target="_blank" rel="noopener">Drive &#8599;</a>
       </div>
-      <p class="vacio">{% if route_charts|length == 2 %}Departure and arrival charts for your selected route ({{ plan.sid }} &rarr; {{ plan.star }}), straight from AeroNav.{% elif plan.sid_carta %}Departure chart for your selected route ({{ plan.sid }}), straight from AeroNav.{% else %}Arrival chart for your selected route ({{ plan.star }}), straight from AeroNav.{% endif %} Click a chart to view it full size.</p>
+      <p class="vacio">{% if route_charts|length == 2 %}Departure and arrival charts for your selected route ({{ plan.sid }} &rarr; {{ plan.star }}), straight from the AeroNav Drive.{% elif plan.sid_carta %}Departure chart for your selected route ({{ plan.sid }}), straight from the AeroNav Drive.{% else %}Arrival chart for your selected route ({{ plan.star }}), straight from the AeroNav Drive.{% endif %} Click a chart to view it full size.</p>
       <div class="route-charts">
         {% for c in route_charts %}
         <figure class="carta-mini">
@@ -1451,13 +1632,13 @@ PAGINA = """
             <img src="{{ c.img }}" alt="{{ c.titulo }} chart" loading="lazy" decoding="async" referrerpolicy="no-referrer">
           </button>
           {% else %}
-          <a class="carta-btn carta-sin" href="{{ c.url }}" target="_blank" rel="noopener" aria-label="Open chart {{ c.id }} {{ c.titulo }} in AeroNav">{{ c.id }}</a>
+          <a class="carta-btn carta-sin" href="{{ c.url }}" target="_blank" rel="noopener" aria-label="Open chart {{ c.id }} {{ c.titulo }} in Google Drive">{{ c.id }}</a>
           {% endif %}
           <figcaption>
             <span class="c-tipo">{{ c.etiqueta }} &middot; {{ c.codigo }}</span>
             <span class="c-id">{{ c.id }}</span>
             <span class="c-tit">{{ c.titulo }}</span>
-            <a class="c-aero" href="{{ c.url }}" target="_blank" rel="noopener">Open in AeroNav &#8599;</a>
+            <a class="c-aero" href="{{ c.url }}" target="_blank" rel="noopener">Open in Drive &#8599;</a>
           </figcaption>
         </figure>
         {% endfor %}
@@ -1481,7 +1662,7 @@ PAGINA = """
     <div class="visor-top">
       <b id="visorTit"></b>
       <div class="visor-acc">
-        <a id="visorAero" href="#" target="_blank" rel="noopener">Open in AeroNav &#8599;</a>
+        <a id="visorAero" href="#" target="_blank" rel="noopener">Open in Drive &#8599;</a>
         <button type="button" class="pill" id="visorCerrar">Close</button>
       </div>
     </div>
@@ -2321,7 +2502,7 @@ LEGAL = """
     <p>To work, 24Brief contacts the following services, each governed by its own privacy policy:</p>
     <ul>
       <li><b>24data</b> (24data.ptfs.app) &mdash; live traffic, flight plans, controllers and ATIS.</li>
-      <li><b>AeroNav Charts</b> (aeronav.space) &mdash; routes, charts and map tiles; chart images are loaded through Google Drive / googleusercontent.com, and fonts through Google Fonts.</li>
+      <li><b>AeroNav Charts</b> (aeronav.space) &mdash; routes, navdata and map tiles; the chart catalog and images are read from the public AeroNav Charts Google Drive folder (drive.google.com / googleusercontent.com), and fonts through Google Fonts.</li>
       <li><b>Discord</b> (discord.com) &mdash; optional sign-in.</li>
       <li><b>GitHub</b> (github.com) &mdash; source code and project page, and the hosting provider that runs the app.</li>
     </ul>
@@ -2509,7 +2690,7 @@ def inicio():
     mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE, "fixos": fixos}
     campos = ("callsign", "avion", "origen", "destino", "nivel")
     if not all(plan.get(c) for c in campos):
-        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, yo=yo)
+        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, yo=yo, drive_url=DRIVE_URL)
 
     plan["reglas"] = "VFR" if plan.get("reglas") == "VFR" else "IFR"
     digitos = re.sub(r"\D", "", plan["nivel"])
@@ -2537,13 +2718,14 @@ def inicio():
         if not carta:
             return None
         img = _img_carta(carta.get("link", ""))
+        grande = 1000 if carta.get("ext") == "pdf" else 1400
         return {
             "id": carta.get("id", ""),
             "titulo": carta.get("title", ""),
             "nombre": nombre,
-            "url": f"{AERONAV}/app#{codigo}/{carta.get('id', '')}",
+            "url": carta.get("link", ""),
             "img": f"{img}=w700" if img else "",
-            "grande": f"{img}=w1400" if img else "",
+            "grande": f"{img}=w{grande}" if img else "",
         }
 
     aeropuertos = []
@@ -2565,7 +2747,7 @@ def inicio():
                 por_categoria.setdefault(carta.get("category", "OTHER"), []).append({
                     "id": carta.get("id", ""),
                     "titulo": carta.get("title", ""),
-                    "url": f"{AERONAV}/app#{codigo}/{carta.get('id', '')}",
+                    "url": carta.get("link", ""),
                 })
             for clave, etiqueta in CATEGORIAS:
                 if clave in por_categoria:
@@ -2579,6 +2761,7 @@ def inicio():
         aeropuertos.append({
             "codigo": codigo,
             "nombre": ficha.get("name", "") if ficha else "",
+            "carpeta": f"https://drive.google.com/drive/folders/{ficha['folder']}" if ficha and ficha.get("folder") else "",
             "atc": atc,
             "atis": info.get("content") if info else None,
             "atis_letra": info.get("letter") if info else None,
@@ -2744,6 +2927,7 @@ def inicio():
         route_charts=route_charts,
         discord=discord,
         yo=yo,
+        drive_url=DRIVE_URL,
     )
 
 
@@ -2806,6 +2990,7 @@ def healthz():
 
 if __name__ == "__main__":
     _ws24_asegurar()
+    threading.Thread(target=aeronav, daemon=True).start()
     puerto = int(os.environ.get("PORT", "5000"))
     try:
         from waitress import serve

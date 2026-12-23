@@ -1,6 +1,7 @@
 # Local secrets & runtime state
 discord.json
 planes24.json
+drive24.json
 .env
 
 # Python
