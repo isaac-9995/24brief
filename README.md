@@ -2,6 +2,8 @@
 
 Flight dispatch and briefing web app for the ATC24 community (PTFS on Roblox). A single-file Flask app (`app.py`) with an inline HTML/CSS/JS frontend.
 
+Project page: https://isaac-9995.github.io/24brief/
+
 ## Features
 
 - Live traffic map on AeroNav world tiles, fed by the 24data WebSocket (`wss://24data.ptfs.app/wss`) with REST fallback

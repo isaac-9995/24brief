@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24Brief — Flight Dispatch for ATC24 / PTFS</title>
+<meta name="description" content="24Brief is a free flight dispatch and briefing web app for the ATC24 community on PTFS: live traffic map, filed flight plans, AeroNav charts and automatic route generation.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='13' fill='%2315213b'/><rect x='5' y='12' width='6' height='40' rx='3' fill='%23c2185b'/><text x='36' y='43' font-family='Arial' font-weight='900' font-size='27' text-anchor='middle' fill='%23f4eddc'>24</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4eddc;
+    --paper2: #fbf7ec;
+    --paper3: #e9dfc6;
+    --ink: #15213b;
+    --ink2: #3c4a68;
+    --muted: #6d6654;
+    --line: #cdbf9f;
+    --magenta: #c2185b;
+    --magenta-h: #e11d6c;
+    --magenta-fill: #c2185b;
+    --magenta-fill-h: #e11d6c;
+    --surface: #fffdf6;
+    --header-bg: rgba(244, 237, 220, .9);
+    --grid: rgba(21, 33, 59, .05);
+    --shadow-card: rgba(21, 33, 59, .12);
+    --shadow-soft: rgba(21, 33, 59, .16);
+    --magenta-soft: rgba(194, 24, 91, .07);
+    --magenta-line: rgba(194, 24, 91, .55);
+    --amber: #ffc93c;
+    --cyan: #38bdf8;
+  }
+  html[data-theme="dark"] {
+    --paper: #0c1322;
+    --paper2: #121b30;
+    --paper3: #1d2a45;
+    --ink: #efe8d5;
+    --ink2: #c2c9dc;
+    --muted: #8e97ae;
+    --line: #2d3b58;
+    --magenta: #f0468a;
+    --magenta-h: #ff5c9c;
+    --magenta-fill: #d92678;
+    --magenta-fill-h: #ec4a90;
+    --surface: #0f1729;
+    --header-bg: rgba(12, 19, 34, .88);
+    --grid: rgba(239, 232, 214, .045);
+    --shadow-card: rgba(0, 0, 0, .45);
+    --shadow-soft: rgba(0, 0, 0, .5);
+    --magenta-soft: rgba(240, 70, 138, .14);
+    --magenta-line: rgba(240, 70, 138, .6);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 30px 30px; color: var(--ink); font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .2s, color .2s; }
+  a { color: var(--ink); }
+  header { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 13px 32px; background: var(--header-bg); backdrop-filter: blur(12px); border-bottom: 2px solid var(--ink); }
+  .marca { display: flex; align-items: center; gap: 11px; text-decoration: none; }
+  .logo-badge { width: 38px; height: 38px; border-radius: 9px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 19px; box-shadow: 3px 3px 0 var(--magenta); }
+  .marca-txt { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
+  .marca-txt i { font-style: normal; color: var(--magenta); }
+  .marca-txt small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+  .header-der { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none; transition: background .15s, color .15s, transform .15s, box-shadow .12s; white-space: nowrap; box-shadow: 2px 2px 0 var(--shadow-soft); }
+  .pill:hover { background: var(--ink); color: var(--paper); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .pill.amber { background: var(--magenta-fill); color: #fff; }
+  .pill.amber:hover { background: var(--magenta-fill-h); color: #fff; }
+  .hero { max-width: 1160px; margin: 0 auto; padding: 64px 32px 28px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 6px; border: 1.5px solid var(--magenta); background: var(--magenta-soft); color: var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  .hero h1 { margin: 18px 0 14px; font-size: clamp(38px, 5vw, 68px); line-height: 1.0; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
+  .hero h1 em { font-style: normal; color: var(--magenta); }
+  .hero p { margin: 0; color: var(--ink2); font-size: 16.5px; line-height: 1.6; max-width: 560px; }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+  .acciones .pill { padding: 12px 18px; font-size: 12px; box-shadow: 4px 4px 0 var(--ink); border-width: 2px; }
+  .acciones .pill:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+  .nota { margin-top: 14px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+  .panel { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 6px 6px 0 var(--shadow-card); background: #3b5a7e; color: #f7f3e8; }
+  .panel-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #101c33; border-bottom: 1px solid rgba(255, 255, 255, .12); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #9fb0c8; }
+  .panel-top b { color: var(--amber); font-weight: 600; }
+  .mapa { position: relative; height: 210px; background: radial-gradient(circle at 30% 35%, #4a6f97 0, #3b5a7e 55%, #2f4a69 100%); overflow: hidden; }
+  .mapa::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px); background-size: 26px 26px; }
+  .avion { position: absolute; display: flex; align-items: center; gap: 6px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 600; white-space: nowrap; }
+  .avion i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .avion.a1 { left: 18%; top: 26%; color: #fff; } .avion.a1 i { background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .25); }
+  .avion.a2 { left: 52%; top: 48%; color: var(--amber); } .avion.a2 i { background: var(--amber); box-shadow: 0 0 0 3px rgba(255, 201, 60, .25); }
+  .avion.a3 { left: 30%; top: 72%; color: var(--cyan); } .avion.a3 i { background: var(--cyan); box-shadow: 0 0 0 3px rgba(56, 189, 248, .25); }
+  .fplan { margin: 12px; padding: 11px 12px; border-radius: 13px; background: linear-gradient(180deg, rgba(56, 189, 248, .13), rgba(56, 189, 248, .03)); border: 1px solid rgba(56, 189, 248, .34); }
+  .fplan-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 9px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+  .fplan-tag { color: var(--cyan); }
+  .fplan-pilot { color: #a8adbd; font-weight: 600; letter-spacing: .04em; }
+  .fplan-cs { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 17px; font-weight: 600; color: #f7f3e8; }
+  .fplan-ruta { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .fplan-ap { flex: 1; padding: 5px 9px; border-radius: 9px; background: rgba(10, 10, 10, .6); border: 1px solid rgba(255, 255, 255, .08); }
+  .fplan-ap small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #a8adbd; }
+  .fplan-ap b { display: block; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 15px; font-weight: 600; color: var(--amber); }
+  .fplan-flecha { color: var(--cyan); font-size: 14px; }
+  .chips { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+  .chips span { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--cyan); color: #0a0a0a; }
+  .chips span.soft { background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .32); }
+  section { max-width: 1160px; margin: 0 auto; padding: 44px 32px 8px; }
+  .kicker { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--magenta); }
+  h2 { margin: 8px 0 22px; font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .tarjeta { background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 20px 22px; box-shadow: 5px 5px 0 var(--shadow-card); }
+  .tarjeta .num { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--magenta); }
+  .tarjeta h3 { margin: 8px 0 6px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+  .tarjeta p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
+  .pasos { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 18px; align-items: start; }
+  pre { margin: 0; padding: 18px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; box-shadow: inset 4px 0 0 var(--magenta); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px dashed var(--line); }
+  th { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; background: var(--paper3); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+  footer { max-width: 1160px; margin: 40px auto 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 22px 32px 34px; border-top: 2px solid var(--ink); color: var(--muted); font-size: 12.5px; }
+  footer a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--line); font-weight: 600; }
+  footer a:hover { color: var(--magenta); border-color: var(--magenta); }
+  footer .pill { padding: 6px 12px; font-size: 10.5px; }
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); padding: 44px 20px 20px; }
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .pasos { grid-template-columns: minmax(0, 1fr); }
+    section { padding: 36px 20px 8px; }
+    header { padding: 13px 20px; }
+    footer { padding: 20px; }
+  }
+</style>
+<script>try { if (localStorage.getItem('24brief-tema') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { }</script>
+</head>
+<body>
+<header>
+  <a class="marca" href="#">
+    <span class="logo-badge">&#9992;</span>
+    <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
+  </a>
+  <div class="header-der">
+    <a class="pill" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
+    <a class="pill amber" href="https://render.com/deploy?repo=https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">Deploy on Render</a>
+  </div>
+</header>
+
+<div class="hero">
+  <div>
+    <span class="eyebrow">ATC24 &middot; PTFS &middot; Open Source</span>
+    <h1>Flight dispatch,<br><em>briefed in seconds.</em></h1>
+    <p>24Brief is a free briefing and dispatch web app for the ATC24 community on PTFS: live traffic, filed flight plans, AeroNav charts and automatic route generation in one place.</p>
+    <div class="acciones">
+      <a class="pill amber" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">View on GitHub</a>
+      <a class="pill" href="https://render.com/deploy?repo=https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">Deploy your own</a>
+    </div>
+    <p class="nota">Single-file Flask app &middot; Python &middot; no build step &middot; free to host</p>
+  </div>
+  <div class="panel" aria-hidden="true">
+    <div class="panel-top"><span>Live traffic</span><b>39 aircraft</b></div>
+    <div class="mapa">
+      <span class="avion a1"><i></i>QFA11 &middot; FP</span>
+      <span class="avion a2"><i></i>Singapore 7477 &middot; FP</span>
+      <span class="avion a3"><i></i>Striker-7132 &middot; YOU</span>
+    </div>
+    <div class="fplan">
+      <div class="fplan-top"><span class="fplan-tag">&#9679; Flight plan</span><span class="fplan-pilot">maazinplayz1234 &middot; 2 min ago</span></div>
+      <div class="fplan-cs">UAE769W</div>
+      <div class="fplan-ruta">
+        <div class="fplan-ap"><small>Departure</small><b>IPPH</b></div>
+        <span class="fplan-flecha">&#9992;</span>
+        <div class="fplan-ap"><small>Arrival</small><b>IKFL</b></div>
+      </div>
+      <div class="chips"><span>IFR</span><span class="soft">A320</span><span class="soft">FL110</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <span class="kicker">What it does</span>
+  <h2>Everything for a quick, clean brief.</h2>
+  <div class="grid">
+    <div class="tarjeta">
+      <span class="num">01 / LIVE MAP</span>
+      <h3>Live traffic</h3>
+      <p>Every aircraft on the AeroNav world tiles, fed by the 24data WebSocket with REST fallback. Click any plane to inspect it, drag to pan, scroll to zoom.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">02 / FLIGHT PLANS</span>
+      <h3>Filed flight plans</h3>
+      <p>Plans filed in-game are matched to live aircraft and shown as a boarding-pass card with the filed callsign, route, aircraft and level.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">03 / BRIEFING</span>
+      <h3>SimBrief-style OFP</h3>
+      <p>An OFP with remarks, a Discord <code>/createflightplan</code> command and one-click copy buttons for both.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">04 / ROUTING</span>
+      <h3>Automatic routes</h3>
+      <p>Randomized Dijkstra over the AeroNav fixes network, with up to five SID/STAR-labelled route options and a reshuffle button.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">05 / CHARTS</span>
+      <h3>Charts, ATIS &amp; controllers</h3>
+      <p>AeroNav chart deep links grouped by category for each airport, plus online controllers and live ATIS from 24data.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">06 / IDENTITY</span>
+      <h3>Discord login for ATC24</h3>
+      <p>Sign in with Discord, restricted to ATC24 server members. Your Roblox username is read from your nickname and your aircraft gets a <em>YOU</em> ring on the map.</p>
+    </div>
+  </div>
+</section>
+
+<section id="run">
+  <span class="kicker">Run it yourself</span>
+  <h2>One file, three dependencies, zero setup.</h2>
+  <div class="pasos">
+    <pre>git clone https://github.com/isaac-9995/24brief.git
+cd 24brief
+pip install -r requirements.txt
+python app.py
+
+# open http://127.0.0.1:5000</pre>
+    <div class="tarjeta">
+      <span class="num">CONFIGURATION</span>
+      <h3>Discord OAuth</h3>
+      <p>Create <code>discord.json</code> next to <code>app.py</code> (it is git-ignored) or set environment variables:</p>
+      <table>
+        <tr><th>discord.json</th><th>Env var</th></tr>
+        <tr><td>client_id</td><td><code>DISCORD_CLIENT_ID</code></td></tr>
+        <tr><td>client_secret</td><td><code>DISCORD_CLIENT_SECRET</code></td></tr>
+        <tr><td>guild_id</td><td><code>DISCORD_GUILD_ID</code></td></tr>
+        <tr><td>redirect_uri</td><td><code>DISCORD_REDIRECT_URI</code></td></tr>
+      </table>
+      <p style="margin-top:10px">Add <code>&lt;your-url&gt;/callback</code> under OAuth2 &rarr; Redirects in the Discord Developer Portal.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
+  <span>Data: <a href="https://24data.ptfs.app" target="_blank" rel="noopener">24data</a> &middot; Charts, routes and map: <a href="https://aeronav.space" target="_blank" rel="noopener">AeroNav Charts</a></span>
+  <button type="button" class="pill" id="temaBtn" aria-pressed="false">Dark mode</button>
+</footer>
+
+<script>
+(function () {
+  var btn = document.getElementById('temaBtn');
+  function aplicar(tema) {
+    if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    if (btn) {
+      btn.textContent = tema === 'dark' ? 'Light mode' : 'Dark mode';
+      btn.setAttribute('aria-pressed', tema === 'dark' ? 'true' : 'false');
+    }
+  }
+  function guardado() {
+    try { return localStorage.getItem('24brief-tema') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+  }
+  aplicar(guardado());
+  if (btn) btn.addEventListener('click', function () {
+    var nuevo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('24brief-tema', nuevo); } catch (e) { }
+    aplicar(nuevo);
+  });
+})();
+</script>
+</body>
+</html>
