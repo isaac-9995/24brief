@@ -500,6 +500,18 @@ def _procedimientos(texto):
     return json.loads(bruto)
 
 
+def _carta_proc(cartas, categoria, nombre):
+    if not nombre:
+        return None
+    palabras = nombre.upper().split()
+    for carta in cartas or []:
+        if carta.get("category") != categoria:
+            continue
+        if carta.get("title", "").upper().split()[: len(palabras)] == palabras:
+            return carta
+    return None
+
+
 def aeronav():
     with _aero_lock:
         ahora = time.time()
@@ -1019,6 +1031,9 @@ PAGINA = """
   .chip.sid { background: var(--magenta-soft); color: var(--magenta); border: 1.5px solid var(--magenta-line); }
   .chip.star { background: var(--paper3); color: var(--ink); border: 1.5px solid var(--ink); }
   .chip.via { background: transparent; color: var(--muted); border: 1.5px dashed var(--line); font-weight: 600; }
+  a.chip { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+  a.chip:hover { border-color: var(--magenta); box-shadow: 0 0 0 3px var(--magenta-ring); }
+  a.chip .ext { font-size: 10px; opacity: .85; }
   .datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 16px; margin-top: 22px; padding-top: 20px; border-top: 1.5px dashed var(--line); }
   .datos b { display: block; margin-top: 5px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
   .dato-ruta { margin-top: 18px; padding-top: 16px; border-top: 1.5px dashed var(--line); }
@@ -1026,11 +1041,17 @@ PAGINA = """
   .cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
   .cab h2 { margin: 0; }
   .opciones { display: flex; flex-direction: column; gap: 8px; }
-  .opcion { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); text-decoration: none; color: var(--ink); transition: border-color .15s, box-shadow .15s; }
+  .opcion { display: flex; flex-direction: column; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); transition: border-color .15s, box-shadow .15s; }
   .opcion:hover { border-color: var(--ink); box-shadow: 3px 3px 0 var(--shadow-card); }
   .opcion.activa { border-color: var(--magenta); box-shadow: inset 4px 0 0 var(--magenta); background: var(--magenta-soft); }
+  .o-link { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; text-decoration: none; color: var(--ink); }
+  .o-cartas { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 15px 12px; }
+  .o-cartas a { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 7px; border: 1.5px solid var(--magenta-line); background: var(--paper2); color: var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .03em; text-decoration: none; transition: background .15s, color .15s, border-color .15s; }
+  .o-cartas a:hover { background: var(--magenta-fill); border-color: var(--magenta-fill); color: #fff; }
+  .o-cartas a.star { border-color: var(--ink); color: var(--ink); }
+  .o-cartas a.star:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
   .o-tit { font-weight: 700; font-size: 14.5px; letter-spacing: -.01em; color: var(--ink); }
-  .opcion > div:first-child { min-width: 0; }
+  .o-link > div:first-child { min-width: 0; }
   .o-sub { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.5; word-break: break-word; }
   .o-der { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
   .o-nm { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--ink2); text-align: right; line-height: 1.6; }
@@ -1052,6 +1073,8 @@ PAGINA = """
   .cartas li a { text-decoration: none; color: var(--ink); }
   .cartas li a:hover { color: var(--magenta); }
   .cartas .cid { color: var(--muted); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; margin-right: 8px; }
+  .cartas li.en-uso a { color: var(--magenta); font-weight: 700; }
+  .cartas .en-uso-tag { margin-left: 8px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 9.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; background: var(--magenta-fill); color: #fff; }
   .cartas a.mas { color: var(--magenta); text-decoration: none; font-size: 13px; font-weight: 700; }
   .mapa-card { position: sticky; top: 82px; }
   .mapa-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1166,8 +1189,8 @@ PAGINA = """
       <h2>Route summary</h2>
       <div class="ruta">{{ plan.origen }}<div class="linea"><span class="avion">&#9992;</span></div>{{ plan.destino }}</div>
       <div class="chips">
-        {% if plan.sid %}<span class="chip sid">SID &middot; {{ plan.sid }}</span>{% endif %}
-        {% if plan.star %}<span class="chip star">STAR &middot; {{ plan.star }}</span>{% endif %}
+        {% if plan.sid %}{% if plan.sid_carta %}<a class="chip sid" href="{{ plan.sid_carta.url }}" target="_blank" rel="noopener" title="Open SID {{ plan.sid_carta.titulo }} chart in AeroNav">SID &middot; {{ plan.sid }} <span class="ext">&#8599;</span></a>{% else %}<span class="chip sid">SID &middot; {{ plan.sid }}</span>{% endif %}{% endif %}
+        {% if plan.star %}{% if plan.star_carta %}<a class="chip star" href="{{ plan.star_carta.url }}" target="_blank" rel="noopener" title="Open STAR {{ plan.star_carta.titulo }} chart in AeroNav">STAR &middot; {{ plan.star }} <span class="ext">&#8599;</span></a>{% else %}<span class="chip star">STAR &middot; {{ plan.star }}</span>{% endif %}{% endif %}
         <span class="chip via">{{ plan.via }}</span>
       </div>
       <div class="datos">
@@ -1191,16 +1214,24 @@ PAGINA = """
       </div>
       <div class="opciones">
       {% for o in opciones %}
-        <a class="opcion{% if o.activa %} activa{% endif %}" href="{{ o.url }}">
-          <div>
-            <div class="o-tit">{{ o.sid or plan.origen }} &rarr; {{ o.star or plan.destino }}</div>
-            <div class="o-sub">{{ o.names }}</div>
+        <div class="opcion{% if o.activa %} activa{% endif %}">
+          <a class="o-link" href="{{ o.url }}">
+            <div>
+              <div class="o-tit">{{ o.sid or plan.origen }} &rarr; {{ o.star or plan.destino }}</div>
+              <div class="o-sub">{{ o.names }}</div>
+            </div>
+            <div class="o-der">
+              <div class="o-nm">{{ o.distancia }}<br>{{ o.ete }}</div>
+              <span class="o-tag">{% if o.activa %}Active{% else %}#{{ o.indice }}{% endif %}</span>
+            </div>
+          </a>
+          {% if o.sid_carta or o.star_carta %}
+          <div class="o-cartas">
+            {% if o.sid_carta %}<a href="{{ o.sid_carta.url }}" target="_blank" rel="noopener" title="Open SID {{ o.sid_carta.titulo }} chart in AeroNav">SID &middot; {{ o.sid_carta.nombre }} &middot; {{ o.sid_carta.id }} <span>&#8599;</span></a>{% endif %}
+            {% if o.star_carta %}<a class="star" href="{{ o.star_carta.url }}" target="_blank" rel="noopener" title="Open STAR {{ o.star_carta.titulo }} chart in AeroNav">STAR &middot; {{ o.star_carta.nombre }} &middot; {{ o.star_carta.id }} <span>&#8599;</span></a>{% endif %}
           </div>
-          <div class="o-der">
-            <div class="o-nm">{{ o.distancia }}<br>{{ o.ete }}</div>
-            <span class="o-tag">{% if o.activa %}Active{% else %}#{{ o.indice }}{% endif %}</span>
-          </div>
-        </a>
+          {% endif %}
+        </div>
       {% endfor %}
       </div>
     </div>
@@ -1245,7 +1276,7 @@ PAGINA = """
               <summary>{{ grupo.titulo }} &middot; {{ grupo.lista|length }}</summary>
               <ul>
               {% for carta in grupo.lista %}
-                <li><a href="{{ carta.url }}" target="_blank" rel="noopener"><span class="cid">{{ carta.id }}</span>{{ carta.titulo }}</a></li>
+                <li{% if carta.en_uso %} class="en-uso"{% endif %}><a href="{{ carta.url }}" target="_blank" rel="noopener"><span class="cid">{{ carta.id }}</span>{{ carta.titulo }}</a>{% if carta.en_uso %}<span class="en-uso-tag">{{ carta.en_uso }} in use</span>{% endif %}</li>
               {% endfor %}
               </ul>
             </details>
@@ -2082,6 +2113,18 @@ def inicio():
     atis = consultar("/atis")
     graficos = {a.get("icao"): a for a in aero["airports"]}
 
+    def carta_de(codigo, tipo, nombre):
+        ficha = graficos.get(codigo)
+        carta = _carta_proc(ficha.get("charts", []) if ficha else [], tipo, nombre)
+        if not carta:
+            return None
+        return {
+            "id": carta.get("id", ""),
+            "titulo": carta.get("title", ""),
+            "nombre": nombre,
+            "url": f"{AERONAV}/app#{codigo}/{carta.get('id', '')}",
+        }
+
     aeropuertos = []
     for codigo in (plan["origen"], plan["destino"]):
         if controladores is None:
@@ -2146,6 +2189,8 @@ def inicio():
         plan["ruta"] = elegida["text"]
         plan["sid"] = elegida["sid"]
         plan["star"] = elegida["star"]
+        plan["sid_carta"] = carta_de(plan["origen"], "SID", plan["sid"])
+        plan["star_carta"] = carta_de(plan["destino"], "STAR", plan["star"])
         plan["via"] = elegida["via"]
         coords = dict(aero["nav"])
         coords.update(aero["fixes"])
@@ -2167,8 +2212,19 @@ def inicio():
     else:
         plan["ruta"] = f"{plan['origen']} DCT {plan['destino']}"
         plan["sid"] = plan["star"] = ""
+        plan["sid_carta"] = plan["star_carta"] = None
         plan["via"] = "Direct"
         legs, total_nm, puntos = [], None, []
+
+    en_uso = {}
+    if plan.get("sid_carta"):
+        en_uso[(plan["origen"], plan["sid_carta"]["id"])] = "SID"
+    if plan.get("star_carta"):
+        en_uso[(plan["destino"], plan["star_carta"]["id"])] = "STAR"
+    for a in aeropuertos:
+        for grupo in a["cartas"]:
+            for carta in grupo["lista"]:
+                carta["en_uso"] = en_uso.get((a["codigo"], carta["id"]))
 
     ete = formato_ete(total_nm / plan["velocidad"] * 60) if total_nm is not None else None
     plan["distancia"] = f"{total_nm:.0f} NM" if total_nm is not None else "—"
@@ -2187,6 +2243,8 @@ def inicio():
             "ete": formato_ete(r["distance"] / plan["velocidad"] * 60),
             "activa": i == plan["opcion"],
             "url": url_vuelo(plan, opcion=i),
+            "sid_carta": carta_de(plan["origen"], "SID", r["sid"]),
+            "star_carta": carta_de(plan["destino"], "STAR", r["star"]),
         })
     url_otras = url_vuelo(plan, semilla=plan["semilla"] + 1 if plan["semilla"] < 99 else 1, opcion=0)
 
