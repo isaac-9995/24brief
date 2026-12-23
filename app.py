@@ -1,0 +1,2297 @@
+import datetime
+import hashlib
+import heapq
+import json
+import math
+import os
+import re
+import secrets
+import threading
+import time
+from urllib.parse import urlencode
+
+import requests
+from flask import Flask, jsonify, redirect, request, render_template_string, session
+
+try:
+    import websocket
+except ImportError:
+    websocket = None
+
+app = Flask(__name__)
+API = "https://24data.ptfs.app"
+AERONAV = "https://aeronav.space"
+TTL = {"/acft-data": 3, "/controllers": 6, "/atis": 6}
+STUDS_PER_NM = 3307.14286
+DC_AUTORIZAR = "https://discord.com/oauth2/authorize"
+DC_TOKEN = "https://discord.com/api/oauth2/token"
+DC_USUARIO = "https://discord.com/api/users/@me"
+DC_GREMIOS = "https://discord.com/api/users/@me/guilds"
+DC_MIEMBRO = "https://discord.com/api/users/@me/guilds/{}/member"
+
+
+def discord_cfg():
+    cfg = {
+        "client_id": os.environ.get("DISCORD_CLIENT_ID", "").strip(),
+        "client_secret": os.environ.get("DISCORD_CLIENT_SECRET", "").strip(),
+        "redirect_uri": os.environ.get("DISCORD_REDIRECT_URI", "").strip(),
+        "guild_id": os.environ.get("DISCORD_GUILD_ID", "").strip(),
+        "bot_token": os.environ.get("DISCORD_BOT_TOKEN", "").strip(),
+        "channel_id": os.environ.get("DISCORD_CHANNEL_ID", "").strip(),
+        "plan_hours": os.environ.get("PLAN_HOURS", "").strip(),
+    }
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "discord.json")
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            extra = json.load(fh)
+        if isinstance(extra, dict):
+            for clave in cfg:
+                if not cfg[clave] and extra.get(clave):
+                    cfg[clave] = str(extra[clave]).strip()
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+_cfg_dc = discord_cfg()
+if os.environ.get("SECRET_KEY"):
+    app.secret_key = os.environ["SECRET_KEY"]
+elif _cfg_dc["client_id"] and _cfg_dc["client_secret"]:
+    app.secret_key = hashlib.sha256((_cfg_dc["client_id"] + ":" + _cfg_dc["client_secret"]).encode()).hexdigest()
+else:
+    app.secret_key = os.urandom(32)
+
+DC_API = "https://discord.com/api/v10"
+PLAN_TTL = 8
+_planes = {"t": 0.0, "canal_id": "", "canal_nombre": "", "canal_t": 0.0, "msgs": [], "error": ""}
+_planes_lock = threading.Lock()
+
+
+def _dc_headers(token):
+    return {"Authorization": "Bot " + token, "Accept": "application/json"}
+
+
+def _dc_json(r):
+    try:
+        return r.json()
+    except ValueError:
+        return {}
+
+
+def _dc_error(r):
+    datos = _dc_json(r)
+    if isinstance(datos, dict) and datos.get("message"):
+        return str(datos["message"])
+    return "HTTP %d" % r.status_code
+
+
+def _ts_discord(texto):
+    try:
+        return datetime.datetime.fromisoformat(str(texto).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _texto_mensaje(m):
+    partes = []
+    if m.get("content"):
+        partes.append(str(m["content"]))
+    for e in m.get("embeds") or []:
+        if not isinstance(e, dict):
+            continue
+        for clave in ("title", "description"):
+            if e.get(clave):
+                partes.append(str(e[clave]))
+        for f in e.get("fields") or []:
+            if isinstance(f, dict):
+                partes.append(str(f.get("name", "")) + " " + str(f.get("value", "")))
+    return "\n".join(p for p in partes if p).strip()
+
+
+def _canal_planes(cfg, token):
+    ahora = time.time()
+    with _planes_lock:
+        cid_cache, cnombre_cache, ct = _planes["canal_id"], _planes["canal_nombre"], _planes["canal_t"]
+    if cfg["channel_id"]:
+        cid = cfg["channel_id"]
+        if cid_cache == cid and cnombre_cache and ahora - ct < 600:
+            return cid, cnombre_cache
+        try:
+            r = requests.get(DC_API + "/channels/" + cid, headers=_dc_headers(token), timeout=15)
+            datos = _dc_json(r)
+            nombre = str(datos.get("name", "")) if r.status_code == 200 and isinstance(datos, dict) else ""
+        except (requests.RequestException, ValueError):
+            nombre = ""
+        if nombre:
+            with _planes_lock:
+                _planes.update({"canal_id": cid, "canal_nombre": nombre, "canal_t": ahora})
+        return cid, nombre
+    if cid_cache and ahora - ct < 600:
+        return cid_cache, cnombre_cache
+    if not cfg["guild_id"]:
+        raise ValueError("guild_id is not set in discord.json")
+    r = requests.get(DC_API + "/guilds/" + cfg["guild_id"] + "/channels", headers=_dc_headers(token), timeout=15)
+    if r.status_code != 200:
+        raise ValueError(_dc_error(r))
+    canales = _dc_json(r)
+    mejor = None
+    for ch in canales if isinstance(canales, list) else []:
+        if not isinstance(ch, dict) or ch.get("type") not in (0, 5):
+            continue
+        nombre = str(ch.get("name", ""))
+        norm = re.sub(r"[^a-z0-9]+", "", nombre.lower())
+        if "flightplan" in norm or ("flight" in norm and "plan" in norm):
+            puntaje = 2 if re.search(r"flight[-_ ]?plans?$", nombre.lower().strip()) else 1
+            if mejor is None or puntaje > mejor[0]:
+                mejor = (puntaje, str(ch.get("id", "")), nombre)
+    if not mejor:
+        raise ValueError("no flight plan channel found in the ATC24 server")
+    with _planes_lock:
+        _planes.update({"canal_id": mejor[1], "canal_nombre": mejor[2], "canal_t": ahora})
+    return mejor[1], mejor[2]
+
+
+def _plan_horas(cfg):
+    try:
+        return max(1, min(168, int(cfg.get("plan_hours") or 24)))
+    except (TypeError, ValueError):
+        return 24
+
+
+def mensajes_planes(cfg):
+    ahora = time.time()
+    if not cfg["bot_token"]:
+        return [], "", "off", ""
+    with _planes_lock:
+        if ahora - _planes["t"] < (30 if _planes["error"] else PLAN_TTL):
+            return list(_planes["msgs"]), _planes["canal_nombre"], ("error" if _planes["error"] else "ok"), _planes["error"]
+    try:
+        cid, cnombre = _canal_planes(cfg, cfg["bot_token"])
+        r = requests.get(DC_API + "/channels/" + cid + "/messages?limit=50", headers=_dc_headers(cfg["bot_token"]), timeout=15)
+        if r.status_code != 200:
+            raise ValueError(_dc_error(r))
+        crudos = _dc_json(r)
+        limite = time.time() - _plan_horas(cfg) * 3600
+        msgs = []
+        for m in crudos if isinstance(crudos, list) else []:
+            if not isinstance(m, dict):
+                continue
+            texto = _texto_mensaje(m)
+            if not texto:
+                continue
+            ts = _ts_discord(m.get("timestamp"))
+            if ts and ts < limite:
+                continue
+            autor = m.get("author") or {}
+            nombre_autor = autor.get("global_name") or autor.get("username") or "Discord"
+            msgs.append({"author": str(nombre_autor)[:40], "ts": ts, "text": texto[:600]})
+    except (requests.RequestException, ValueError) as exc:
+        with _planes_lock:
+            _planes["t"] = time.time()
+            _planes["error"] = str(exc)
+        return [], "", "error", str(exc)
+    with _planes_lock:
+        _planes.update({"t": time.time(), "msgs": msgs, "error": ""})
+    return list(msgs), cnombre, "ok", ""
+
+
+def _patron_nombre(nombre):
+    partes = [p for p in re.split(r"[^A-Za-z0-9]+", str(nombre)) if p]
+    if not partes:
+        return None
+    return re.compile(r"(?<![A-Za-z0-9])" + r"[^A-Za-z0-9]{0,3}".join(re.escape(p) for p in partes) + r"(?![A-Za-z0-9])", re.IGNORECASE)
+
+
+def _planes_activos(acft, msgs):
+    if not isinstance(acft, dict) or not msgs:
+        return {}
+    res = {}
+    for call, a in acft.items():
+        if not isinstance(a, dict):
+            continue
+        patrones = []
+        for campo in (call, a.get("playerName")):
+            if not campo:
+                continue
+            if campo is not call and len(str(campo).strip()) < 5:
+                continue
+            p = _patron_nombre(campo)
+            if p:
+                patrones.append(p)
+        for m in msgs:
+            if any(p.search(m["text"]) for p in patrones):
+                res[call] = {"author": m["author"], "ts": m["ts"], "text": m["text"]}
+                break
+    return res
+
+
+WS24 = "wss://24data.ptfs.app/wss"
+WS24_PLAN_TTL = 6 * 3600
+WS24_PLANES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "planes24.json")
+_ws24 = {
+    "iniciado": False,
+    "conectado": False,
+    "error": "",
+    "acft": {},
+    "acft_t": 0.0,
+    "planes": {},
+}
+_ws24_lock = threading.Lock()
+
+
+def _norm_id(valor):
+    return re.sub(r"[^a-z0-9]+", "", str(valor or "").lower())
+
+
+def _ws24_persistir(planes):
+    try:
+        tmp = WS24_PLANES_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"planes": planes}, fh)
+        os.replace(tmp, WS24_PLANES_FILE)
+    except OSError:
+        pass
+
+
+def _ws24_cargar():
+    try:
+        with open(WS24_PLANES_FILE, encoding="utf-8") as fh:
+            datos = json.load(fh)
+    except (OSError, ValueError):
+        return
+    planes = datos.get("planes") if isinstance(datos, dict) else None
+    if not isinstance(planes, dict):
+        return
+    campos = ("robloxName", "callsign", "realcallsign", "aircraft", "flightrules", "departing", "arriving", "route", "flightlevel", "_ts")
+    ahora = time.time()
+    with _ws24_lock:
+        for k, p in planes.items():
+            if not isinstance(p, dict):
+                continue
+            ts = p.get("_ts")
+            if not isinstance(ts, (int, float)) or ahora - ts > WS24_PLAN_TTL:
+                continue
+            _ws24["planes"][str(k)] = {kk: p[kk] for kk in campos if kk in p}
+
+
+def _ws24_guardar_plan(d, ahora):
+    campos = ("robloxName", "callsign", "realcallsign", "aircraft", "flightrules", "departing", "arriving", "route", "flightlevel")
+    plan = {k: str(d.get(k)).strip() for k in campos if d.get(k) not in (None, "")}
+    clave = "|".join(x for x in (plan.get("robloxName", "").lower(), (plan.get("realcallsign") or plan.get("callsign") or "").lower()) if x)
+    if not clave:
+        return
+    plan["_ts"] = ahora
+    planes = _ws24["planes"]
+    planes[clave] = plan
+    for k, p in list(planes.items()):
+        if ahora - p.get("_ts", 0) > WS24_PLAN_TTL:
+            planes.pop(k, None)
+    _ws24_persistir(planes)
+
+
+def _ws24_hilo():
+    espera = 2
+    while True:
+        ws = None
+        try:
+            ws = websocket.create_connection(WS24, timeout=15, suppress_origin=True)
+            ws.settimeout(5)
+            with _ws24_lock:
+                _ws24["conectado"] = True
+                _ws24["error"] = ""
+            espera = 2
+            ultimo_rx = time.time()
+            ultimo_ping = 0.0
+            while True:
+                try:
+                    crudo = ws.recv()
+                except websocket.WebSocketTimeoutException:
+                    crudo = ""
+                ahora = time.time()
+                if crudo:
+                    ultimo_rx = ahora
+                    try:
+                        m = json.loads(crudo)
+                    except ValueError:
+                        m = None
+                    if isinstance(m, dict):
+                        t, d = m.get("t"), m.get("d")
+                        if t == "ACFT_DATA" and isinstance(d, dict):
+                            with _ws24_lock:
+                                _ws24["acft"] = d
+                                _ws24["acft_t"] = ahora
+                        elif t == "FLIGHT_PLAN" and isinstance(d, dict):
+                            with _ws24_lock:
+                                _ws24_guardar_plan(d, ahora)
+                if ahora - ultimo_rx > 35:
+                    raise websocket.WebSocketTimeoutException("no data for 35 s")
+                if ahora - ultimo_ping >= 15:
+                    ws.send(json.dumps({"t": "PING"}))
+                    ultimo_ping = ahora
+        except Exception as exc:
+            with _ws24_lock:
+                _ws24["conectado"] = False
+                _ws24["error"] = (str(exc)[:160] or exc.__class__.__name__)
+        finally:
+            if ws is not None:
+                try:
+                    ws.close()
+                except Exception:
+                    pass
+        time.sleep(espera)
+        espera = min(espera * 2, 30)
+
+
+def _ws24_asegurar():
+    if websocket is None:
+        with _ws24_lock:
+            _ws24["error"] = "websocket-client is not installed (pip install websocket-client)"
+        return
+    with _ws24_lock:
+        if _ws24["iniciado"]:
+            return
+        _ws24["iniciado"] = True
+    _ws24_cargar()
+    threading.Thread(target=_ws24_hilo, name="ws24", daemon=True).start()
+
+
+def _ws24_acft():
+    with _ws24_lock:
+        if _ws24["acft"] and time.time() - _ws24["acft_t"] < 12:
+            return _ws24["acft"]
+    return None
+
+
+def _ws24_activo():
+    with _ws24_lock:
+        return bool(_ws24["conectado"] or (_ws24["acft"] and time.time() - _ws24["acft_t"] < 12))
+
+
+def _texto_plan_ws(p):
+    lineas = []
+    cab = [p[k] for k in ("flightrules", "aircraft") if p.get(k)]
+    if cab:
+        lineas.append(" · ".join(cab))
+    ruta = (p.get("departing") or "????") + " → " + (p.get("arriving") or "????")
+    fl = p.get("flightlevel")
+    if fl:
+        ruta += " · " + ("FL" + fl if fl.isdigit() else fl)
+    lineas.append(ruta)
+    if p.get("callsign"):
+        lineas.append("Callsign: " + p["callsign"])
+    if p.get("route"):
+        lineas.append("Route: " + p["route"])
+    return "\n".join(lineas)
+
+
+def _planes_ws(acft, planes):
+    if not isinstance(acft, dict) or not planes:
+        return {}
+    ahora = time.time()
+    res = {}
+    for call, a in acft.items():
+        if not isinstance(a, dict):
+            continue
+        call_l = str(call).strip().lower()
+        pn = str(a.get("playerName") or "").strip().lower()
+        ncall = _norm_id(call)
+        npn = _norm_id(pn)
+        if len(ncall) < 4:
+            ncall = ""
+        if len(npn) < 4:
+            npn = ""
+        mejor = None
+        for p in planes:
+            if ahora - p.get("_ts", 0) > WS24_PLAN_TTL:
+                continue
+            cs = str(p.get("callsign") or "").strip().lower()
+            rc = str(p.get("realcallsign") or "").strip().lower()
+            rn = str(p.get("robloxName") or "").strip().lower()
+            if (call_l and call_l in (cs, rc)) or (pn and pn == rn):
+                coincide = True
+            elif ncall and ncall in (_norm_id(cs), _norm_id(rc)):
+                coincide = True
+            elif npn and npn == _norm_id(rn):
+                coincide = True
+            else:
+                coincide = False
+            if coincide and (mejor is None or p.get("_ts", 0) > mejor.get("_ts", 0)):
+                mejor = p
+        if mejor:
+            res[call] = {
+                "author": mejor.get("robloxName") or "Roblox",
+                "ts": mejor.get("_ts", 0),
+                "callsign": mejor.get("callsign") or "",
+                "aircraft": mejor.get("aircraft") or "",
+                "rules": mejor.get("flightrules") or "",
+                "from": mejor.get("departing") or "",
+                "to": mejor.get("arriving") or "",
+                "level": mejor.get("flightlevel") or "",
+                "route": mejor.get("route") or "",
+                "text": _texto_plan_ws(mejor),
+            }
+    return res
+
+
+_cache = {}
+_cache_lock = threading.Lock()
+
+
+def consultar(ruta):
+    ttl = TTL.get(ruta, 6)
+    with _cache_lock:
+        viejo = _cache.get(ruta)
+        if viejo and time.time() - viejo[0] < ttl:
+            return viejo[1]
+        try:
+            r = requests.get(API + ruta, timeout=10)
+            r.raise_for_status()
+            datos = r.json()
+        except (requests.RequestException, ValueError) as error:
+            print("Error:", error)
+            return viejo[1] if viejo else None
+        _cache[ruta] = (time.time(), datos)
+        return datos
+
+
+_aero = {"t": 0.0, "intento": 0.0, "airports": [], "nav": {}, "fixes": {}, "proc": {}, "world": {}}
+_aero_lock = threading.Lock()
+_red_cache = {}
+_rutas_cache = {}
+_rutas_lock = threading.Lock()
+
+
+def _bloque(texto, marca, abre, cierra):
+    i = texto.index(marca)
+    j = texto.index(abre, i)
+    nivel = 0
+    en_texto = False
+    escape = False
+    for k in range(j, len(texto)):
+        c = texto[k]
+        if en_texto:
+            if escape:
+                escape = False
+            elif c == "\\":
+                escape = True
+            elif c == '"':
+                en_texto = False
+        elif c == '"':
+            en_texto = True
+        elif c == abre:
+            nivel += 1
+        elif c == cierra:
+            nivel -= 1
+            if nivel == 0:
+                return texto[j:k + 1]
+    raise ValueError(marca)
+
+
+def _procedimientos(texto):
+    bruto = _bloque(texto, "const NAV_PROCEDURES", "{", "}")
+    bruto = re.sub(
+        r'([{,])\s*([A-Za-z_][A-Za-z0-9_]*)\s*:',
+        lambda m: m.group(1) + '"' + m.group(2) + '":',
+        bruto,
+    )
+    bruto = re.sub(r",(\s*[}\]])", r"\1", bruto)
+    return json.loads(bruto)
+
+
+def aeronav():
+    with _aero_lock:
+        ahora = time.time()
+        if _aero["airports"] and ahora - _aero["t"] < 6 * 3600:
+            return _aero
+        if ahora - _aero["intento"] < 60:
+            return _aero
+        _aero["intento"] = ahora
+        try:
+            datos = requests.get(AERONAV + "/js/data.js", timeout=15)
+            datos.raise_for_status()
+            aeropuertos = json.loads(_bloque(datos.text, "const AIRPORTS", "[", "]"))
+            nav = requests.get(AERONAV + "/js/navdata.js", timeout=15)
+            nav.raise_for_status()
+            texto = nav.text
+            try:
+                procs = _procedimientos(texto)
+            except (ValueError, KeyError):
+                procs = {}
+            mundo = {}
+            try:
+                indice = requests.get(AERONAV + "/assets/world/tiles.json", timeout=15)
+                indice.raise_for_status()
+                mundo = indice.json()
+            except (requests.RequestException, ValueError):
+                mundo = _aero["world"]
+            _aero.update(
+                t=ahora,
+                airports=aeropuertos,
+                nav=json.loads(_bloque(texto, "const NAV_AIRPORTS", "{", "}")),
+                fixes=json.loads(_bloque(texto, "const NAV_FIXES", "{", "}")),
+                proc=procs,
+                world=mundo,
+            )
+            with _rutas_lock:
+                _red_cache.clear()
+                _rutas_cache.clear()
+        except (requests.RequestException, ValueError) as error:
+            print("Error AeroNav:", error)
+        return _aero
+
+
+CATEGORIAS = [
+    ("SID", "Departures (SID)"),
+    ("STAR", "Arrivals (STAR)"),
+    ("APP", "Approaches (APP)"),
+    ("TAXI", "Ground (TAXI)"),
+    ("REF", "Reference (REF)"),
+]
+
+NOMBRES_DISCORD = {
+    "IRFD": "Greater Rockford",
+    "IPPH": "Perth",
+    "IZOL": "Izolirani",
+    "ITKO": "Tokyo",
+    "ILAR": "Larnaca",
+    "IIAB": "McConnell AFB",
+    "IKFL": "Keflavik",
+    "IPAP": "Paphos",
+    "ISAU": "Sauthemptona",
+    "IMLR": "Mellor",
+    "IBTH": "Saint Barth\u00e9lemy",
+    "IDCS": "Saba",
+    "ITRC": "Training Centre",
+    "ILKL": "Lukla",
+    "IJAF": "Al Najaf",
+    "IGAR": "Airbase Garry",
+    "ISCM": "RAF Scampton",
+    "IHEN": "Hentsridge Airfield",
+    "ISKP": "Skopelos",
+    "IBLT": "Boltic Airfield",
+}
+
+
+def distancia_nm(a, b):
+    return math.hypot(b[0] - a[0], b[1] - a[1]) / STUDS_PER_NM
+
+
+def formato_ete(minutos):
+    minutos = int(round(minutos))
+    if minutos >= 60:
+        return f"{minutos // 60} h {minutos % 60:02d} min"
+    return f"{minutos} min"
+
+
+def _codigo(nombre):
+    return re.sub(r"\s+", "", nombre)
+
+
+def _aleatorio(semilla):
+    def a_u(x):
+        return x & 0xFFFFFFFF
+
+    def a_i(x):
+        x &= 0xFFFFFFFF
+        return x - 0x100000000 if x >= 0x80000000 else x
+
+    estado = semilla & 0xFFFFFFFF
+
+    def rand():
+        nonlocal estado
+        estado = (estado + 0x6D2B79F5) & 0xFFFFFFFF
+        t = estado
+        t = a_u(a_i(t ^ (t >> 15)) * a_i(t | 1))
+        t = a_u(t ^ a_u(t + a_u(a_i(t ^ (t >> 7)) * a_i(t | 61))))
+        return (t ^ (t >> 14)) / 4294967296
+
+    return rand
+
+
+def _lista_proc(proc, fixes, icao, tipo):
+    lista = []
+    for item in (proc.get(icao) or {}).get(tipo) or []:
+        nombre, puntos = item[0], item[1]
+        lista.append({"name": nombre, "fixes": [f for f in puntos if f in fixes]})
+    return lista
+
+
+def _puertas(p):
+    propias = [f for f in p["fixes"] if p["name"].startswith(f + " ")]
+    return propias or p["fixes"]
+
+
+def _red_ruta(origen, destino, nav, fixes, proc):
+    clave = (origen, destino)
+    with _rutas_lock:
+        if clave in _red_cache:
+            return _red_cache[clave]
+    vistos = set()
+    nodos = []
+    for nombre, pos in fixes.items():
+        marca = f"{pos[0]},{pos[1]}"
+        if len(nombre) < 4 or marca in vistos:
+            continue
+        vistos.add(marca)
+        nodos.append((nombre, pos))
+
+    def span(a, b):
+        return math.hypot(a[0] - b[0], a[1] - b[1])
+
+    indice = {nombre: i for i, (nombre, _) in enumerate(nodos)}
+    enlaces = [dict() for _ in nodos]
+    for i, (_, pi) in enumerate(nodos):
+        cerca = sorted(
+            ((span(pi, pj), j) for j, (_, pj) in enumerate(nodos) if j != i),
+            key=lambda x: x[0],
+        )[:6]
+        for largo, j in cerca:
+            enlaces[i][j] = largo
+            enlaces[j][i] = largo
+
+    def acceso(icao, tipo):
+        pos = nav[icao]
+        nombradas = set()
+        for p in _lista_proc(proc, fixes, icao, tipo):
+            for f in _puertas(p):
+                if f in indice:
+                    nombradas.add(f)
+        if nombradas:
+            return {indice[f]: span(pos, nodos[indice[f]][1]) for f in nombradas}
+        cercanos = sorted(((span(pos, pos_i), i) for i, (_, pos_i) in enumerate(nodos)), key=lambda x: x[0])[:5]
+        return {i: largo for largo, i in cercanos}
+
+    net = {
+        "nodos": nodos,
+        "enlaces": enlaces,
+        "salidas": acceso(origen, "SID"),
+        "entradas": acceso(destino, "STAR"),
+    }
+    with _rutas_lock:
+        _red_cache[clave] = net
+    return net
+
+
+def _dijkstra(net, coste):
+    enlaces = net["enlaces"]
+    n = len(net["nodos"])
+    best = [math.inf] * n
+    prev = [-1] * n
+    cola = []
+    for i, largo in net["salidas"].items():
+        valor = coste(-1, i, largo)
+        if valor < best[i]:
+            best[i] = valor
+            heapq.heappush(cola, (valor, i))
+    while cola:
+        d, en = heapq.heappop(cola)
+        if d > best[en]:
+            continue
+        for siguiente, largo in enlaces[en].items():
+            total = d + coste(en, siguiente, largo)
+            if total < best[siguiente]:
+                best[siguiente] = total
+                prev[siguiente] = en
+                heapq.heappush(cola, (total, siguiente))
+    fin = -1
+    total = math.inf
+    for i, largo in net["entradas"].items():
+        valor = best[i] + coste(i, -2, largo)
+        if valor < total:
+            total = valor
+            fin = i
+    if fin < 0 or best[fin] == math.inf:
+        return None
+    camino = []
+    i = fin
+    while i >= 0:
+        camino.append(i)
+        i = prev[i]
+    camino.reverse()
+    return camino
+
+
+def _tidy(puntos, nombres):
+    mantener = [0]
+    for i in range(1, len(puntos) - 1):
+        a = puntos[mantener[-1]]
+        b = puntos[i]
+        c = puntos[i + 1]
+        giro = abs(math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0]))
+        doblez = min(giro, math.pi * 2 - giro)
+        if doblez > 0.12 or i == 1 or i == len(puntos) - 2:
+            mantener.append(i)
+    mantener.append(len(puntos) - 1)
+    return {
+        "points": [puntos[i] for i in mantener],
+        "names": [nombres[i - 1] for i in mantener[1:-1]],
+    }
+
+
+def _cerca(p, linea):
+    mejor = math.inf
+    for i in range(1, len(linea)):
+        x1, y1 = linea[i - 1]
+        x2, y2 = linea[i]
+        dx, dy = x2 - x1, y2 - y1
+        den = dx * dx + dy * dy or 1
+        t = max(0.0, min(1.0, ((p[0] - x1) * dx + (p[1] - y1) * dy) / den))
+        mejor = min(mejor, math.hypot(p[0] - x1 - t * dx, p[1] - y1 - t * dy))
+    return mejor
+
+
+def _separacion(a, b):
+    total = 0.0
+    muestras = 0
+    for i in range(1, len(a)):
+        for paso in range(6):
+            t = paso / 6
+            p = [
+                a[i - 1][0] + (a[i][0] - a[i - 1][0]) * t,
+                a[i - 1][1] + (a[i][1] - a[i - 1][1]) * t,
+            ]
+            total += _cerca(p, b)
+            muestras += 1
+    return total / (muestras or 1)
+
+
+def generar_rutas(origen, destino, semilla, nav, fixes, proc):
+    inicio = nav.get(origen)
+    fin = nav.get(destino)
+    if not inicio or not fin or origen == destino:
+        return []
+    clave = (origen, destino, semilla)
+    with _rutas_lock:
+        if clave in _rutas_cache:
+            return _rutas_cache[clave]
+    net = _red_ruta(origen, destino, nav, fixes, proc)
+    nodos, enlaces = net["nodos"], net["enlaces"]
+    rand = _aleatorio(semilla * 7919 + ord(origen[1]) * 131 + ord(destino[2]))
+
+    def directa_nm(a, b):
+        return distancia_nm(a, b)
+
+    def medir(puntos):
+        return sum(directa_nm(puntos[i - 1], puntos[i]) for i in range(1, len(puntos)))
+
+    wear = {}
+    encontradas = {}
+    for ronda in range(36):
+        ruido = {}
+
+        def coste(a, b, largo, ronda=ronda, ruido=ruido):
+            k = f"{a}>{b}"
+            if k not in ruido:
+                ruido[k] = 1 + rand() * 0.5 if (ronda or semilla > 1) else 1
+            return (largo + 900) * ruido[k] * wear.get(k, 1)
+
+        camino = _dijkstra(net, coste)
+        if camino is None:
+            break
+        cadena = [-1] + camino + [-2]
+        for i in range(1, len(cadena)):
+            k = f"{cadena[i - 1]}>{cadena[i]}"
+            wear[k] = wear.get(k, 1) * 1.25
+        tidy = _tidy(
+            [inicio] + [nodos[i][1] for i in camino] + [fin],
+            [nodos[i][0] for i in camino],
+        )
+        forma = " ".join(tidy["names"])
+        if forma not in encontradas:
+            encontradas[forma] = {
+                "names": tidy["names"],
+                "points": tidy["points"],
+                "distance": medir(tidy["points"]),
+            }
+    directa = {"names": [], "points": [inicio, fin], "distance": directa_nm(inicio, fin)}
+    todas = sorted(encontradas.values(), key=lambda o: o["distance"])
+    cerca = [o for o in todas if o["distance"] <= directa["distance"] * 1.5]
+    pool = cerca if cerca else todas[:3]
+    elegidas = []
+    if pool:
+        indice = math.floor(rand() * min(3, len(pool))) if semilla > 1 else 0
+        elegidas.append(pool.pop(indice))
+    while len(elegidas) < 5 and pool:
+        mejor = 0
+        puntaje = -1
+        for i, opcion in enumerate(pool):
+            aparte = min(_separacion(opcion["points"], otra["points"]) for otra in elegidas)
+            valor = aparte / (opcion["distance"] / directa["distance"])
+            if valor > puntaje:
+                puntaje = valor
+                mejor = i
+        if puntaje < 400:
+            break
+        elegidas.append(pool.pop(mejor))
+
+    def etiqueta(tipo, icao, fix):
+        for p in _lista_proc(proc, fixes, icao, tipo):
+            if fix in _puertas(p):
+                return p
+        return None
+
+    resultado = []
+    for opcion in sorted(elegidas or [directa], key=lambda o: o["distance"]):
+        nombres = opcion["names"]
+        sid = etiqueta("SID", origen, nombres[0]) if nombres else None
+        star = etiqueta("STAR", destino, nombres[-1]) if nombres else None
+        if nombres:
+            via = " → ".join(x["name"] for x in (sid, star) if x) or f"via {nombres[0]}"
+        else:
+            via = "Direct"
+        texto = " ".join(
+            x
+            for x in (
+                origen,
+                _codigo(sid["name"]) if sid else "",
+                " ".join(nombres) or "DCT",
+                _codigo(star["name"]) if star else "",
+                destino,
+            )
+            if x
+        )
+        resultado.append({
+            "names": nombres,
+            "points": opcion["points"],
+            "distance": opcion["distance"],
+            "sid": sid["name"] if sid else "",
+            "star": star["name"] if star else "",
+            "via": via,
+            "text": texto,
+        })
+    with _rutas_lock:
+        _rutas_cache[clave] = resultado
+    return resultado
+
+
+def comando_discord(plan):
+    interior = plan["ruta"].split(" ")[1:-1]
+    partes = [
+        ("ingamecallsign", plan["callsign"]),
+        ("callsign", plan["callsign"]),
+        ("aircraft", plan["avion"]),
+        ("flightrules", plan["reglas"]),
+        ("departing", NOMBRES_DISCORD.get(plan["origen"], plan["origen"])),
+        ("arriving", NOMBRES_DISCORD.get(plan["destino"], plan["destino"])),
+        ("flightlevel", plan["fl"]),
+        ("route", " ".join(interior) or "DCT"),
+    ]
+    return "/createflightplan " + " ".join(f"{k}:{v}" for k, v in partes if v)
+
+
+def url_vuelo(plan, **cambios):
+    datos = {
+        "callsign": plan.get("callsign", ""),
+        "avion": plan.get("avion", ""),
+        "origen": plan.get("origen", ""),
+        "destino": plan.get("destino", ""),
+        "nivel": plan.get("nivel", ""),
+        "reglas": plan.get("reglas", "IFR"),
+        "velocidad": plan.get("velocidad", ""),
+        "semilla": plan.get("semilla", 1),
+        "opcion": plan.get("opcion", 0),
+    }
+    datos.update(cambios)
+    return "/?" + urlencode(datos)
+
+
+PAGINA = """
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24Brief · Flight briefing for ATC24</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='13' fill='%2315213b'/><rect x='5' y='12' width='6' height='40' rx='3' fill='%23c2185b'/><text x='36' y='43' font-family='Arial' font-weight='900' font-size='27' text-anchor='middle' fill='%23f4eddc'>24</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4eddc;
+    --paper2: #fbf7ec;
+    --paper3: #e9dfc6;
+    --ink: #15213b;
+    --ink2: #3c4a68;
+    --muted: #6d6654;
+    --line: #cdbf9f;
+    --magenta: #c2185b;
+    --magenta-h: #e11d6c;
+    --magenta-fill: #c2185b;
+    --magenta-fill-h: #e11d6c;
+    --sky: #0b6a8f;
+    --surface: #fffdf6;
+    --header-bg: rgba(244, 237, 220, .9);
+    --grid: rgba(21, 33, 59, .05);
+    --placeholder: #a79e88;
+    --shadow-card: rgba(21, 33, 59, .12);
+    --shadow-soft: rgba(21, 33, 59, .16);
+    --shadow-map: rgba(21, 33, 59, .18);
+    --magenta-soft: rgba(194, 24, 91, .07);
+    --magenta-line: rgba(194, 24, 91, .55);
+    --magenta-ring: rgba(194, 24, 91, .15);
+    --danger: #b91c1c;
+    --ring: rgba(21, 33, 59, .5);
+    --amber: #f6be00;
+    --amber-h: #ffd21f;
+  }
+  html[data-theme="dark"] {
+    --paper: #0c1322;
+    --paper2: #121b30;
+    --paper3: #1d2a45;
+    --ink: #efe8d5;
+    --ink2: #c2c9dc;
+    --muted: #8e97ae;
+    --line: #2d3b58;
+    --magenta: #f0468a;
+    --magenta-h: #ff5c9c;
+    --magenta-fill: #d92678;
+    --magenta-fill-h: #ec4a90;
+    --sky: #5cc8f0;
+    --surface: #0f1729;
+    --header-bg: rgba(12, 19, 34, .88);
+    --grid: rgba(239, 232, 214, .045);
+    --placeholder: #566483;
+    --shadow-card: rgba(0, 0, 0, .45);
+    --shadow-soft: rgba(0, 0, 0, .5);
+    --shadow-map: rgba(0, 0, 0, .55);
+    --magenta-soft: rgba(240, 70, 138, .14);
+    --magenta-line: rgba(240, 70, 138, .6);
+    --magenta-ring: rgba(240, 70, 138, .28);
+    --danger: #f87171;
+    --ring: rgba(239, 232, 214, .45);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 30px 30px; color: var(--ink); font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .2s, color .2s; }
+  a { color: var(--ink); }
+  header { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 13px 32px; background: var(--header-bg); backdrop-filter: blur(12px); border-bottom: 2px solid var(--ink); }
+  .marca { display: flex; align-items: center; gap: 11px; text-decoration: none; }
+  .logo-badge { width: 38px; height: 38px; border-radius: 9px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 19px; box-shadow: 3px 3px 0 var(--magenta); }
+  .marca-txt { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
+  .marca-txt i { font-style: normal; color: var(--magenta); }
+  .marca-txt small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+  .aero-pill { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 7px; border-radius: 10px; background: var(--paper2); border: 1.5px solid var(--ink); color: var(--ink2); text-decoration: none; font-size: 12.5px; font-weight: 600; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; }
+  .aero-pill img { width: 26px; height: 26px; object-fit: contain; border-radius: 6px; background: #fff; display: block; border: 1px solid var(--line); }
+  .aero-pill b { color: var(--ink); font-weight: 700; }
+  .aero-pill:hover { background: var(--surface); color: var(--ink); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .header-der { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dc-pill svg { width: 20px; height: 20px; color: #5865f2; flex-shrink: 0; }
+  .dc-pill:hover { border-color: #5865f2; }
+  .yo-inicial { width: 26px; height: 26px; border-radius: 6px; background: var(--magenta-fill); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
+  .user-pill:hover { border-color: var(--magenta); }
+  .yo-barra { margin-top: 12px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface); }
+  .yo-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .yo-quien { font-size: 12.5px; color: var(--ink2); margin-right: auto; }
+  .yo-quien b { color: var(--ink); font-weight: 700; }
+  .yo-estado { margin: 8px 0 0; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); }
+  .yo-estado.ok { color: var(--sky); }
+  .hero { max-width: 1560px; margin: 0 auto; padding: 38px 32px 8px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 6px; border: 1.5px solid var(--magenta); background: var(--magenta-soft); color: var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  .hero h1 { margin: 18px 0 12px; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.02; font-weight: 800; letter-spacing: -.035em; color: var(--ink); }
+  .hero h1 em { font-style: normal; color: var(--magenta); }
+  .hero p { margin: 0; color: var(--ink2); font-size: 15.5px; line-height: 1.55; max-width: 600px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; padding: 26px 32px 30px; max-width: 1560px; margin: 0 auto; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .tarjeta { background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 24px; box-shadow: 5px 5px 0 var(--shadow-card); }
+  h2 { margin: 0 0 16px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+  .suave { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+  label { display: block; min-width: 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+  label.span2 { grid-column: 1 / -1; }
+  input, select { width: 100%; min-width: 0; margin-top: 7px; padding: 11px 13px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); border-radius: 9px; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .01em; text-transform: uppercase; transition: border-color .15s, box-shadow .15s; }
+  input::placeholder { color: var(--placeholder); font-weight: 500; }
+  input:focus, select:focus { outline: none; border-color: var(--magenta); box-shadow: 0 0 0 3px var(--magenta-ring); }
+  button.primary { margin-top: 18px; width: 100%; padding: 14px 22px; border: 2px solid var(--ink); border-radius: 10px; background: var(--magenta-fill); color: #fff; font: inherit; font-size: 14px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 4px 4px 0 var(--ink); transition: background .15s, transform .12s, box-shadow .12s; }
+  button.primary:hover { background: var(--magenta-fill-h); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+  button.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none; transition: background .15s, color .15s, box-shadow .12s; white-space: nowrap; }
+  .pill:hover { background: var(--ink); color: var(--paper); }
+  .pill.amber { background: var(--magenta-fill); color: #fff; border-color: var(--ink); }
+  .pill.amber:hover { background: var(--magenta-fill-h); color: #fff; }
+  .ruta { display: flex; align-items: center; gap: 14px; font-size: clamp(34px, 4.2vw, 56px); font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
+  .linea { flex: 1; position: relative; border-top: 2px dashed var(--ink2); height: 0; }
+  .linea .avion { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); background: var(--paper2); padding: 0 12px; color: var(--magenta); font-size: .5em; line-height: 1; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .chip { padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+  .chip.sid { background: var(--magenta-soft); color: var(--magenta); border: 1.5px solid var(--magenta-line); }
+  .chip.star { background: var(--paper3); color: var(--ink); border: 1.5px solid var(--ink); }
+  .chip.via { background: transparent; color: var(--muted); border: 1.5px dashed var(--line); font-weight: 600; }
+  .datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 16px; margin-top: 22px; padding-top: 20px; border-top: 1.5px dashed var(--line); }
+  .datos b { display: block; margin-top: 5px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
+  .dato-ruta { margin-top: 18px; padding-top: 16px; border-top: 1.5px dashed var(--line); }
+  .dato-ruta code { display: block; margin-top: 7px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.6; color: var(--ink); word-break: break-word; }
+  .cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .cab h2 { margin: 0; }
+  .opciones { display: flex; flex-direction: column; gap: 8px; }
+  .opcion { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 15px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); text-decoration: none; color: var(--ink); transition: border-color .15s, box-shadow .15s; }
+  .opcion:hover { border-color: var(--ink); box-shadow: 3px 3px 0 var(--shadow-card); }
+  .opcion.activa { border-color: var(--magenta); box-shadow: inset 4px 0 0 var(--magenta); background: var(--magenta-soft); }
+  .o-tit { font-weight: 700; font-size: 14.5px; letter-spacing: -.01em; color: var(--ink); }
+  .opcion > div:first-child { min-width: 0; }
+  .o-sub { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.5; word-break: break-word; }
+  .o-der { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .o-nm { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--ink2); text-align: right; line-height: 1.6; }
+  .o-tag { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; background: var(--paper3); color: var(--ink2); border: 1px solid var(--line); }
+  .opcion.activa .o-tag { background: var(--magenta-fill); color: #fff; border-color: var(--magenta-fill); }
+  .hoja pre, .bloque pre { margin: 0; padding: 18px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.62; white-space: pre-wrap; word-break: break-word; overflow-x: auto; box-shadow: inset 4px 0 0 var(--magenta); }
+  .ales { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .aeropuertos { display: grid; gap: 22px; }
+  .atis { margin: 6px 0 0; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 9px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+  .vacio { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
+  .bloque-aero { margin-top: 18px; }
+  .bloque-aero > .suave { margin-bottom: 6px; }
+  .cartas details { border-top: 1.5px dashed var(--line); padding: 4px 0; }
+  .cartas summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--ink2); letter-spacing: .1em; text-transform: uppercase; padding: 8px 0; list-style: none; display: flex; justify-content: space-between; }
+  .cartas summary::after { content: "+"; color: var(--magenta); font-weight: 700; }
+  .cartas details[open] summary::after { content: "\\2212"; }
+  .cartas ul { list-style: none; margin: 2px 0 10px; padding: 0; }
+  .cartas li { padding: 4px 0; font-size: 13.5px; }
+  .cartas li a { text-decoration: none; color: var(--ink); }
+  .cartas li a:hover { color: var(--magenta); }
+  .cartas .cid { color: var(--muted); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; margin-right: 8px; }
+  .cartas a.mas { color: var(--magenta); text-decoration: none; font-size: 13px; font-weight: 700; }
+  .mapa-card { position: sticky; top: 82px; }
+  .mapa-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mapa-barra h2 { margin: 0; }
+  .mapa-caja { position: relative; height: calc(100vh - 280px); min-height: 440px; border-radius: 12px; overflow: hidden; background: #3b5a7e; margin-top: 12px; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--shadow-map); }
+  #mapa { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #mapa.arrastrando { cursor: grabbing; }
+  .estado { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--sky); }
+  .estado.off { color: var(--danger); }
+  .mapa-ctrl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .mapa-ctrl button { width: 36px; height: 36px; padding: 0; border-radius: 9px; font: inherit; font-size: 17px; font-weight: 700; background: rgba(13, 22, 40, .86); color: #f4f1e8; border: 1px solid rgba(255, 255, 255, .2); cursor: pointer; backdrop-filter: blur(6px); }
+  .mapa-ctrl button:hover { background: #f6be00; color: #101a30; border-color: #f6be00; }
+  .ficha { --amber: #ffc93c; --text: #f7f3e8; --muted: #a8adbd; position: absolute; left: 12px; bottom: 12px; display: none; background: rgba(12, 20, 36, .94); border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px; padding: 12px 14px; font-size: 12.5px; line-height: 1.65; max-width: 320px; color: var(--text); backdrop-filter: blur(8px); }
+  .ficha b { display: block; color: var(--amber); font-size: 14px; letter-spacing: .03em; margin-bottom: 3px; }
+  .ficha-plan { margin-top: 5px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .12); color: #d4d4d8; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 110px; overflow-y: auto; }
+  .fplan { margin-top: 9px; padding: 10px 11px; border-radius: 13px; background: linear-gradient(180deg, rgba(56, 189, 248, .13), rgba(56, 189, 248, .03)); border: 1px solid rgba(56, 189, 248, .34); line-height: 1.4; }
+  .fplan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+  .fplan-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #38bdf8; white-space: nowrap; }
+  .fplan-tag i { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, .2); }
+  .fplan-pilot { font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fplan-cs { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 16px; font-weight: 600; letter-spacing: .02em; color: var(--text); line-height: 1.25; word-break: break-word; }
+  .fplan-route { display: flex; align-items: stretch; gap: 6px; margin-top: 8px; }
+  .fplan-ap { flex: 1; min-width: 0; padding: 5px 8px 6px; border-radius: 9px; background: rgba(10, 10, 10, .6); border: 1px solid rgba(255, 255, 255, .08); }
+  .fplan-ap small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); line-height: 1.4; }
+  .fplan-ap b { display: block; margin: 0; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 15px; font-weight: 600; letter-spacing: .05em; color: var(--amber); line-height: 1.25; }
+  .fplan-line { flex: 0 0 40px; display: grid; place-items: center; color: #38bdf8; }
+  .fplan-line svg { width: 40px; height: 14px; display: block; }
+  .fplan-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .fplan-chips span { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: .05em; color: #0a0a0a; background: #38bdf8; }
+  .fplan-chips span.soft { color: #bae6fd; background: rgba(56, 189, 248, .14); border: 1px solid rgba(56, 189, 248, .32); }
+  .fplan-rmk { margin-top: 8px; padding-top: 7px; border-top: 1px dashed rgba(56, 189, 248, .28); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; letter-spacing: .04em; color: var(--muted); word-break: break-word; }
+  .fplan-rmk b { display: inline; margin: 0; font: inherit; letter-spacing: inherit; color: #d4d4d8; font-weight: 600; }
+  .leyenda { display: flex; gap: 14px; font-size: 11.5px; color: var(--ink2); flex-wrap: wrap; }
+  .pt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; box-shadow: 0 0 0 1px var(--ring); }
+  .planes-estado { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); margin: 10px 0 0; }
+  .planes-estado.on { color: var(--sky); }
+  .nota-mapa { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 22px 32px 34px; max-width: 1560px; margin: 0 auto; color: var(--muted); font-size: 12.5px; }
+  footer a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--line); font-weight: 600; }
+  footer a:hover { color: var(--magenta); border-color: var(--magenta); }
+  footer .pill { padding: 6px 12px; font-size: 10.5px; }
+  @media (max-width: 980px) {
+    header { padding: 12px 18px; }
+    .marca-txt { font-size: 21px; }
+    .logo-badge { width: 34px; height: 34px; font-size: 17px; }
+    .aero-pill { padding: 5px 12px 5px 5px; font-size: 11.5px; gap: 8px; }
+    .aero-pill img { width: 22px; height: 22px; }
+    .hero { padding: 28px 18px 4px; }
+    main { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 24px; }
+    .tarjeta { padding: 20px; }
+    .mapa-card { position: static; }
+    .mapa-caja { height: 55vh; }
+    .datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    footer { padding: 18px; }
+  }
+</style>
+<script>try { if (localStorage.getItem('24brief-tema') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { }</script>
+</head>
+<body>
+<header>
+  <a class="marca" href="/">
+    <span class="logo-badge">&#9992;</span>
+    <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
+  </a>
+  <div class="header-der">
+    <a class="aero-pill" href="https://aeronav.space" target="_blank" rel="noopener">
+      <img src="https://aeronav.space/assets/logo-mark.webp" alt="AeroNav">
+      <span>Powered by <b>AeroNav Charts</b></span>
+    </a>
+    {% if discord %}
+    <a class="aero-pill user-pill" href="/logout" title="Sign out">
+      <span class="yo-inicial">{{ discord.nombre[0]|upper }}</span>
+      <span>Signed in as <b>{{ discord.nombre }}</b> &middot; Sign out</span>
+    </a>
+    {% else %}
+    <a class="aero-pill dc-pill" href="/login" title="Sign in with Discord">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+      <span>Sign in with Discord</span>
+    </a>
+    {% endif %}
+  </div>
+</header>
+
+<section class="hero">
+  <span class="eyebrow">ATC24 &middot; PTFS Flight Planning</span>
+  <h1>Your flight briefing,<br><em>ready in seconds.</em></h1>
+  <p>Automatic routes with SID, STAR and waypoints from AeroNav Charts, a simplified flight plan and live traffic from 24data.</p>
+</section>
+
+<main>
+  <div class="col">
+    <form class="tarjeta" method="get" action="/">
+      <h2>New flight</h2>
+      <input type="hidden" name="semilla" value="{{ datos.semilla or '' }}">
+      <input type="hidden" name="opcion" value="{{ datos.opcion if datos.opcion is defined else '' }}">
+      <div class="form-grid">
+        <label>Callsign<input name="callsign" value="{{ datos.callsign }}" required></label>
+        <label>Aircraft<input name="avion" value="{{ datos.avion }}" required></label>
+        <label>Origin<input name="origen" value="{{ datos.origen }}" maxlength="4" required></label>
+        <label>Destination<input name="destino" value="{{ datos.destino }}" maxlength="4" required></label>
+        <label>Flight level<input name="nivel" value="{{ datos.nivel }}" required></label>
+        <label>Rules<select name="reglas">
+          <option value="IFR" {% if datos.reglas != 'VFR' %}selected{% endif %}>IFR</option>
+          <option value="VFR" {% if datos.reglas == 'VFR' %}selected{% endif %}>VFR</option>
+        </select></label>
+      </div>
+      <button class="primary" type="submit">Generate briefing &#8594;</button>
+    </form>
+
+    {% if plan %}
+    <div class="tarjeta">
+      <h2>Route summary</h2>
+      <div class="ruta">{{ plan.origen }}<div class="linea"><span class="avion">&#9992;</span></div>{{ plan.destino }}</div>
+      <div class="chips">
+        {% if plan.sid %}<span class="chip sid">SID &middot; {{ plan.sid }}</span>{% endif %}
+        {% if plan.star %}<span class="chip star">STAR &middot; {{ plan.star }}</span>{% endif %}
+        <span class="chip via">{{ plan.via }}</span>
+      </div>
+      <div class="datos">
+        <div><span class="suave">Callsign</span><b>{{ plan.callsign }}</b></div>
+        <div><span class="suave">Aircraft</span><b>{{ plan.avion }}</b></div>
+        <div><span class="suave">Rules</span><b>{{ plan.reglas }}</b></div>
+        <div><span class="suave">Level</span><b>{{ plan.nivel }}</b></div>
+        <div><span class="suave">Speed</span><b>{{ plan.velocidad }} kt</b></div>
+        <div><span class="suave">Distance</span><b>{{ plan.distancia }}</b></div>
+        <div><span class="suave">ETE</span><b>{{ plan.ete }}</b></div>
+        <div><span class="suave">Seed</span><b>#{{ plan.semilla }}</b></div>
+      </div>
+      <div class="dato-ruta"><span class="suave">Generated route</span><code>{{ plan.ruta }}</code></div>
+    </div>
+
+    {% if opciones %}
+    <div class="tarjeta">
+      <div class="cab">
+        <h2>Suggested routes &middot; {{ opciones|length }}</h2>
+        <a class="pill" href="{{ url_otras }}">More routes &#8635;</a>
+      </div>
+      <div class="opciones">
+      {% for o in opciones %}
+        <a class="opcion{% if o.activa %} activa{% endif %}" href="{{ o.url }}">
+          <div>
+            <div class="o-tit">{{ o.sid or plan.origen }} &rarr; {{ o.star or plan.destino }}</div>
+            <div class="o-sub">{{ o.names }}</div>
+          </div>
+          <div class="o-der">
+            <div class="o-nm">{{ o.distancia }}<br>{{ o.ete }}</div>
+            <span class="o-tag">{% if o.activa %}Active{% else %}#{{ o.indice }}{% endif %}</span>
+          </div>
+        </a>
+      {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="tarjeta">
+      <div class="cab">
+        <h2>Flight plan &middot; Simplified OFP</h2>
+        <button type="button" class="pill amber" data-copiar="hoja">Copy OFP</button>
+      </div>
+      <div class="hoja"><pre id="hoja">{{ hoja }}</pre></div>
+    </div>
+
+    <div class="tarjeta bloque">
+      <div class="cab">
+        <h2>Discord command</h2>
+        <button type="button" class="pill" data-copiar="comando">Copy</button>
+      </div>
+      <pre id="comando">{{ comando }}</pre>
+    </div>
+
+    <div class="aeropuertos">
+    {% for a in aeropuertos %}
+      <div class="tarjeta">
+        <h2>{{ "Departure" if loop.first else "Arrival" }} &middot; {{ a.codigo }}{% if a.nombre %} &mdash; {{ a.nombre }}{% endif %}</h2>
+        <span class="suave">Controllers</span>
+        <p class="vacio">{{ a.atc }}</p>
+        <div class="bloque-aero">
+          <span class="suave">ATIS</span>
+          {% if a.atis %}
+          <pre class="atis">{{ a.atis }}</pre>
+          {% else %}
+          <p class="vacio">ATIS unavailable</p>
+          {% endif %}
+        </div>
+        <div class="bloque-aero">
+          <span class="suave">AeroNav Charts</span>
+          {% if a.cartas %}
+          <div class="cartas">
+          {% for grupo in a.cartas %}
+            <details {% if grupo.abierto %}open{% endif %}>
+              <summary>{{ grupo.titulo }} &middot; {{ grupo.lista|length }}</summary>
+              <ul>
+              {% for carta in grupo.lista %}
+                <li><a href="{{ carta.url }}" target="_blank" rel="noopener"><span class="cid">{{ carta.id }}</span>{{ carta.titulo }}</a></li>
+              {% endfor %}
+              </ul>
+            </details>
+          {% endfor %}
+            <a class="mas" href="https://aeronav.space/app#{{ a.codigo }}" target="_blank" rel="noopener">Open {{ a.codigo }} in AeroNav &#8599;</a>
+          </div>
+          {% else %}
+          <p class="vacio">No AeroNav charts for this airport. <a href="https://aeronav.space/app" target="_blank" rel="noopener">Open AeroNav &#8599;</a></p>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
+    {% else %}
+    <div class="tarjeta">
+      <h2>No plan yet</h2>
+      <p class="vacio">Fill in the flight details and press Generate briefing. The route is built automatically from the AeroNav SIDs, STARs and waypoints. The map on the right shows live traffic.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col">
+    <div class="tarjeta mapa-card">
+      <div class="mapa-barra">
+        <h2>Live traffic</h2>
+        <span class="estado" id="estado">Connecting…</span>
+      </div>
+      <div class="yo-barra">
+        {% if discord %}
+        <div class="yo-fila">
+          <span class="yo-quien">Signed in with Discord as <b>{{ discord.nombre }}</b>{% if discord.roblox %} &middot; Roblox account <b>{{ discord.roblox }}</b>{% endif %}</span>
+          <button type="button" class="pill amber" id="yoCentrar">Locate me</button>
+        </div>
+        <p class="yo-estado" id="yoEstado">Looking for your aircraft…</p>
+        {% else %}
+        <div class="yo-fila">
+          <span class="yo-quien">Sign in with Discord to label your own aircraft on the map.</span>
+          <a class="pill amber" href="/login">Sign in with Discord</a>
+        </div>
+        {% endif %}
+      </div>
+      <div class="mapa-caja">
+        <canvas id="mapa"></canvas>
+        <div class="mapa-ctrl">
+          <button type="button" id="zoomIn" title="Zoom in">+</button>
+          <button type="button" id="zoomOut" title="Zoom out">&minus;</button>
+          <button type="button" id="zoomFit" title="Fit">&#8634;</button>
+        </div>
+        <div class="ficha" id="ficha"></div>
+      </div>
+      <div class="mapa-barra" style="margin-top:12px">
+        <div class="leyenda">
+          <span><i class="pt" style="background:#fafafa"></i>Airborne</span>
+          <span><i class="pt" style="background:#8a8a93"></i>On ground</span>
+          <span><i class="pt" style="background:#ef4444"></i>Emergency</span>
+          <span><i class="pt" style="background:#38bdf8"></i>Flight plan filed</span>
+          <span><i class="pt" style="background:#f6be00"></i>Your flight</span>
+        </div>
+        <span class="suave" style="letter-spacing:.04em">24data &middot; AeroNav map</span>
+      </div>
+      <p class="planes-estado" id="planesEstado">Flight plans: checking…</p>
+      <p class="nota-mapa">Click an aircraft to view its data. Drag to pan, scroll to zoom.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
+  <span>Data: <a href="https://24data.ptfs.app" target="_blank" rel="noopener">24data</a> &middot; Charts, routes and map: <a href="https://aeronav.space" target="_blank" rel="noopener">AeroNav Charts</a></span>
+  <button type="button" class="pill" id="temaBtn" aria-pressed="false">Dark mode</button>
+</footer>
+
+<script>
+const MAPA = {{ mapa|tojson }};
+const MUNDO = {{ mundo|tojson }};
+const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, height: 13800, size: 512, levels: 5, ocean: '#3b5a7e', root: 'https://aeronav.space/assets/world' };
+
+(function () {
+  const temaBtn = document.getElementById('temaBtn');
+  function aplicarTema(tema) {
+    if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    if (temaBtn) {
+      temaBtn.textContent = tema === 'dark' ? 'Light mode' : 'Dark mode';
+      temaBtn.setAttribute('aria-pressed', tema === 'dark' ? 'true' : 'false');
+    }
+  }
+  function temaGuardado() {
+    try { return localStorage.getItem('24brief-tema') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+  }
+  aplicarTema(temaGuardado());
+  if (temaBtn) temaBtn.addEventListener('click', function () {
+    const nuevo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('24brief-tema', nuevo); } catch (e) { }
+    aplicarTema(nuevo);
+  });
+
+  const canvas = document.getElementById('mapa');
+  const ctx = canvas.getContext('2d');
+  const caja = canvas.parentElement;
+  const estadoEl = document.getElementById('estado');
+  const ficha = document.getElementById('ficha');
+  const dpr = window.devicePixelRatio || 1;
+  const vista = { x: 0, y: 0, k: 0.01 };
+  const tiles = new Map();
+  let ancho = 0, alto = 0, encuadrado = false, frame = 0;
+  let flota = {};
+  let seleccion = null;
+  let yo = String((MAPA.yo || '')).trim();
+  let miCall = null;
+  let planes = {};
+
+  const aeropuertos = MAPA.aeropuertos || {};
+  const plan = MAPA.plan;
+  const planCall = plan && plan.callsign ? plan.callsign.toUpperCase() : '';
+  const indice = {};
+  Object.keys(MUNDO || {}).forEach(function (z) { indice[z] = new Set(MUNDO[z]); });
+
+  function programar() {
+    if (frame) return;
+    frame = requestAnimationFrame(function () { frame = 0; dibujar(); });
+  }
+
+  function proy(p) { return [p[0] * vista.k + vista.x, p[1] * vista.k + vista.y]; }
+
+  function encuadrar() {
+    const pts = Object.values(aeropuertos).slice();
+    if (plan && plan.ruta && plan.ruta.length) pts.push.apply(pts, plan.ruta);
+    if (!pts.length) { vista.k = 0.01; vista.x = ancho / 2; vista.y = alto / 2; encuadrado = true; return; }
+    const xs = pts.map(function (p) { return p[0]; });
+    const ys = pts.map(function (p) { return p[1]; });
+    const minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
+    const minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+    const pad = 40;
+    const spanX = Math.max(maxX - minX, 1000), spanY = Math.max(maxY - minY, 1000);
+    const k = Math.min((ancho - pad * 2) / spanX, (alto - pad * 2) / spanY);
+    vista.k = Math.max(k, 0.002);
+    vista.x = ancho / 2 - ((minX + maxX) / 2) * vista.k;
+    vista.y = alto / 2 - ((minY + maxY) / 2) * vista.k;
+    encuadrado = true;
+  }
+
+  function redimensionar() {
+    const r = caja.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    ancho = r.width; alto = r.height;
+    canvas.width = Math.round(ancho * dpr);
+    canvas.height = Math.round(alto * dpr);
+    if (!encuadrado) encuadrar();
+    programar();
+  }
+
+  function tile(z, tx, ty) {
+    const nombres = indice[String(z)];
+    if (!nombres || !nombres.has(tx + '_' + ty)) return null;
+    const clave = z + '/' + tx + '_' + ty;
+    let img = tiles.get(clave);
+    if (img === undefined) {
+      img = new Image();
+      tiles.set(clave, null);
+      img.onload = function () { tiles.set(clave, img); programar(); };
+      img.onerror = function () { };
+      img.src = WORLD.root + '/' + z + '/' + tx + '_' + ty + '.webp';
+      return null;
+    }
+    return img && img.complete && img.naturalWidth ? img : null;
+  }
+
+  function capa(z) {
+    const span = WORLD.size * Math.pow(2, z);
+    const k = vista.k / WORLD.scale;
+    const izq = (-vista.x / vista.k) * WORLD.scale + WORLD.ox;
+    const arr = (-vista.y / vista.k) * WORLD.scale + WORLD.oy;
+    const der = izq + ancho / k;
+    const abj = arr + alto / k;
+    const cols = Math.ceil(WORLD.width / span);
+    const fils = Math.ceil(WORLD.height / span);
+    for (let ty = Math.max(0, Math.floor(arr / span)); ty <= Math.min(fils - 1, Math.floor(abj / span)); ty++) {
+      for (let tx = Math.max(0, Math.floor(izq / span)); tx <= Math.min(cols - 1, Math.floor(der / span)); tx++) {
+        const img = tile(z, tx, ty);
+        if (!img) continue;
+        const sx = (tx * span - WORLD.ox) / WORLD.scale * vista.k + vista.x;
+        const sy = (ty * span - WORLD.oy) / WORLD.scale * vista.k + vista.y;
+        ctx.drawImage(img, sx, sy, img.naturalWidth * Math.pow(2, z) * k, img.naturalHeight * Math.pow(2, z) * k);
+      }
+    }
+  }
+
+  function nivelTile() {
+    const z = Math.floor(Math.log2(WORLD.scale / (vista.k * dpr)));
+    return Math.min(WORLD.levels, Math.max(0, z));
+  }
+
+  function dibujar() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = WORLD.ocean;
+    ctx.fillRect(0, 0, ancho, alto);
+    const z = nivelTile();
+    if (z < WORLD.levels) capa(WORLD.levels);
+    capa(z);
+    ctx.fillStyle = 'rgba(10, 10, 10, 0.32)';
+    ctx.fillRect(0, 0, ancho, alto);
+
+    if (plan && plan.ruta && plan.ruta.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = '#f6be00';
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      plan.ruta.forEach(function (p, i) {
+        const xy = proy(p);
+        if (i) ctx.lineTo(xy[0], xy[1]); else ctx.moveTo(xy[0], xy[1]);
+      });
+      ctx.stroke();
+      plan.ruta.forEach(function (p) {
+        const xy = proy(p);
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#0a0a0a';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#f6be00';
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    ctx.font = '10px "JetBrains Mono", Consolas, monospace';
+    ctx.textBaseline = 'middle';
+    Object.keys(aeropuertos).forEach(function (icao) {
+      const xy = proy(aeropuertos[icao]);
+      if (xy[0] < -40 || xy[1] < -20 || xy[0] > ancho + 40 || xy[1] > alto + 20) return;
+      const clave = plan && (icao === plan.origen || icao === plan.destino);
+      ctx.beginPath();
+      ctx.arc(xy[0], xy[1], clave ? 4.2 : 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = clave ? '#f6be00' : '#e5e7eb';
+      ctx.fill();
+      ctx.fillStyle = clave ? '#ffd21f' : '#d4d4d8';
+      ctx.fillText(icao, xy[0] + 6, xy[1] - 6);
+    });
+
+    Object.keys(flota).forEach(function (call) {
+      const a = flota[call];
+      if (!a || !a.position) return;
+      const xy = proy([a.position.x, a.position.y]);
+      if (xy[0] < -30 || xy[1] < -30 || xy[0] > ancho + 30 || xy[1] > alto + 30) return;
+      const esPlan = call.toUpperCase() === planCall;
+      const esYo = miCall === call;
+      const esSel = seleccion === call;
+      const esFp = planes[call] != null;
+      const tierra = a.isOnGround === true;
+      const emerg = a.isEmergencyOccuring === true;
+      const color = emerg ? '#ef4444' : (esYo || esSel || esPlan) ? '#f6be00' : esFp ? '#38bdf8' : tierra ? '#8a8a93' : '#fafafa';
+      const r = 7;
+      ctx.save();
+      ctx.translate(xy[0], xy[1]);
+      ctx.rotate(((Number(a.heading) || 0) * Math.PI) / 180);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.62, r * 0.78);
+      ctx.lineTo(0, r * 0.38);
+      ctx.lineTo(-r * 0.62, r * 0.78);
+      ctx.closePath();
+      ctx.globalAlpha = tierra && !esSel && !esPlan && !esYo && !esFp ? 0.65 : 1;
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.restore();
+      if (esYo) {
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], r + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = '#f6be00';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      if (emerg) {
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], r + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      if (esFp) {
+        ctx.beginPath();
+        ctx.arc(xy[0], xy[1], r + (esYo || emerg ? 9 : 5), 0, Math.PI * 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+      if (!tierra || esSel || esPlan || esYo || esFp) {
+        ctx.font = (esSel || esPlan || esYo || esFp ? 'bold ' : '') + '10px "JetBrains Mono", Consolas, monospace';
+        ctx.fillStyle = color;
+        const fp = esFp ? planes[call] : null;
+        const etiqueta = fp && fp.callsign ? fp.callsign : call;
+        ctx.fillText(etiqueta + (esYo ? ' · YOU' : '') + (esFp ? ' · FP' : ''), xy[0] + 9, xy[1]);
+      }
+    });
+  }
+
+  function tarjetaPlan(p, call) {
+    const caja = document.createElement('div');
+    caja.className = 'fplan';
+    const top = document.createElement('div');
+    top.className = 'fplan-top';
+    const tag = document.createElement('span');
+    tag.className = 'fplan-tag';
+    tag.appendChild(document.createElement('i'));
+    tag.appendChild(document.createTextNode('Flight plan'));
+    top.appendChild(tag);
+    const pil = document.createElement('span');
+    pil.className = 'fplan-pilot';
+    pil.textContent = (p.author || call || 'pilot') + (p.ts ? ' · ' + hace(p.ts) : '');
+    top.appendChild(pil);
+    caja.appendChild(top);
+    if (!p.from && !p.to && !p.callsign) {
+      const t = document.createElement('div');
+      t.className = 'ficha-plan';
+      t.textContent = p.text || '';
+      caja.appendChild(t);
+      return caja;
+    }
+    if (p.callsign) {
+      const cs = document.createElement('div');
+      cs.className = 'fplan-cs';
+      cs.textContent = p.callsign;
+      caja.appendChild(cs);
+    }
+    if (p.from || p.to) {
+      const ruta = document.createElement('div');
+      ruta.className = 'fplan-route';
+      [['Dep', p.from || '????'], ['Arr', p.to || '????']].forEach(function (x, i) {
+        if (i === 1) {
+          const ln = document.createElement('div');
+          ln.className = 'fplan-line';
+          ln.innerHTML = '<svg viewBox="0 0 40 14" aria-hidden="true"><line x1="1" y1="7" x2="26" y2="7" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3"/><path d="M26 3 L38 7 L26 11 L29 7 Z" fill="currentColor"/></svg>';
+          ruta.appendChild(ln);
+        }
+        const ap = document.createElement('div');
+        ap.className = 'fplan-ap';
+        const s = document.createElement('small');
+        s.textContent = x[0];
+        const code = document.createElement('b');
+        code.textContent = x[1];
+        ap.appendChild(s);
+        ap.appendChild(code);
+        ruta.appendChild(ap);
+      });
+      caja.appendChild(ruta);
+    }
+    const chips = document.createElement('div');
+    chips.className = 'fplan-chips';
+    if (p.rules) {
+      const c = document.createElement('span');
+      c.textContent = p.rules;
+      chips.appendChild(c);
+    }
+    if (p.aircraft) {
+      const c = document.createElement('span');
+      c.className = 'soft';
+      c.textContent = p.aircraft;
+      chips.appendChild(c);
+    }
+    if (p.level) {
+      const c = document.createElement('span');
+      c.className = 'soft';
+      c.textContent = /^\\d+$/.test(p.level) ? 'FL' + p.level : p.level;
+      chips.appendChild(c);
+    }
+    if (chips.children.length) caja.appendChild(chips);
+    if (p.route) {
+      const r = document.createElement('div');
+      r.className = 'fplan-rmk';
+      r.appendChild(document.createTextNode('ROUTE '));
+      const val = document.createElement('b');
+      val.textContent = p.route;
+      r.appendChild(val);
+      caja.appendChild(r);
+    }
+    return caja;
+  }
+
+  function mostrarFicha() {
+    if (!seleccion || !flota[seleccion]) { ficha.style.display = 'none'; return; }
+    const a = flota[seleccion];
+    const p = planes[seleccion] || null;
+    const filas = [
+      ['Pilot', a.playerName || '—'],
+      ['Aircraft', a.aircraftType || '—'],
+      ['Altitude', a.altitude != null ? Math.round(a.altitude).toLocaleString('en-US') + ' ft' : '—'],
+      ['Speed', a.speed != null ? Math.round(a.speed) + ' kt' : '—'],
+      ['Heading', a.heading != null ? Math.round(a.heading) + '°' : '—'],
+      ['Wind', a.wind || '—'],
+      ['Status', a.isOnGround === true ? 'On ground' : 'Airborne']
+    ];
+    ficha.textContent = '';
+    const b = document.createElement('b');
+    b.textContent = (p && p.callsign ? p.callsign : seleccion) + (seleccion === miCall ? ' · YOU' : '');
+    ficha.appendChild(b);
+    filas.forEach(function (fila) {
+      const d = document.createElement('div');
+      d.textContent = fila[0] + ': ' + fila[1];
+      ficha.appendChild(d);
+    });
+    if (a.isEmergencyOccuring === true) {
+      const d = document.createElement('div');
+      d.style.color = '#ef4444';
+      d.textContent = '⚠ EMERGENCY';
+      ficha.appendChild(d);
+    }
+    if (p) ficha.appendChild(tarjetaPlan(p, seleccion));
+    ficha.style.display = 'block';
+  }
+
+  function hace(ts) {
+    const s = Math.max(0, Date.now() / 1000 - ts);
+    if (s < 90) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + 'm ago';
+    if (s < 86400) return Math.round(s / 3600) + 'h ago';
+    return Math.round(s / 86400) + 'd ago';
+  }
+
+  function elegir(sx, sy) {
+    let mejor = null, mejorD = 16;
+    Object.keys(flota).forEach(function (call) {
+      const a = flota[call];
+      if (!a || !a.position) return;
+      const xy = proy([a.position.x, a.position.y]);
+      const d = Math.hypot(xy[0] - sx, xy[1] - sy);
+      if (d < mejorD) { mejor = call; mejorD = d; }
+    });
+    seleccion = mejor;
+    mostrarFicha();
+    programar();
+  }
+
+  let arrastre = null, movido = false;
+
+  canvas.addEventListener('pointerdown', function (e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+    arrastre = { x: e.clientX, y: e.clientY, vx: vista.x, vy: vista.y };
+    movido = false;
+    canvas.classList.add('arrastrando');
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!arrastre) return;
+    const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) movido = true;
+    vista.x = arrastre.vx + dx;
+    vista.y = arrastre.vy + dy;
+    programar();
+  });
+  canvas.addEventListener('pointerup', function (e) {
+    if (!arrastre) return;
+    canvas.classList.remove('arrastrando');
+    const r = canvas.getBoundingClientRect();
+    const fueClic = !movido;
+    arrastre = null;
+    if (fueClic) elegir(e.clientX - r.left, e.clientY - r.top);
+  });
+  canvas.addEventListener('pointercancel', function () {
+    arrastre = null;
+    canvas.classList.remove('arrastrando');
+  });
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    const k = Math.min(2, Math.max(0.002, vista.k * (e.deltaY < 0 ? 1.25 : 0.8)));
+    const f = k / vista.k;
+    vista.x = cx - (cx - vista.x) * f;
+    vista.y = cy - (cy - vista.y) * f;
+    vista.k = k;
+    programar();
+  }, { passive: false });
+
+  function zoom(f) {
+    const cx = ancho / 2, cy = alto / 2;
+    const k = Math.min(2, Math.max(0.002, vista.k * f));
+    const g = k / vista.k;
+    vista.x = cx - (cx - vista.x) * g;
+    vista.y = cy - (cy - vista.y) * g;
+    vista.k = k;
+    programar();
+  }
+  document.getElementById('zoomIn').addEventListener('click', function () { zoom(1.5); });
+  document.getElementById('zoomOut').addEventListener('click', function () { zoom(1 / 1.5); });
+  document.getElementById('zoomFit').addEventListener('click', function () { encuadrado = false; encuadrar(); programar(); });
+
+  function pintarEstado(error) {
+    if (error) {
+      estadoEl.textContent = 'No connection to 24data';
+      estadoEl.classList.add('off');
+      return;
+    }
+    const total = Object.keys(flota).length;
+    const emerg = Object.keys(flota).filter(function (c) { return flota[c] && flota[c].isEmergencyOccuring === true; }).length;
+    estadoEl.textContent = 'Live · ' + total + ' aircraft' + (emerg ? ' · ' + emerg + (emerg > 1 ? ' emergencies' : ' emergency') : '');
+    estadoEl.classList.remove('off');
+  }
+
+  function recalcYo() {
+    miCall = null;
+    if (yo) {
+      const buscado = yo.toLowerCase();
+      Object.keys(flota).forEach(function (call) {
+        const a = flota[call];
+        if (!miCall && a && a.playerName && String(a.playerName).trim().toLowerCase() === buscado) miCall = call;
+      });
+    }
+    const estadoYo = document.getElementById('yoEstado');
+    if (estadoYo) {
+      if (!yo) {
+        estadoYo.textContent = 'Set your nickname in the ATC24 Discord server to your Roblox username to highlight your aircraft.';
+        estadoYo.classList.remove('ok');
+      } else if (miCall && flota[miCall]) {
+        const a = flota[miCall];
+        estadoYo.textContent = 'Your aircraft: ' + miCall + ' · ' + (a.aircraftType || '—') + ' · ' + (a.position ? Math.round(a.position.x) + ', ' + Math.round(a.position.y) : '');
+        estadoYo.classList.add('ok');
+      } else {
+        estadoYo.textContent = 'No aircraft found for Roblox account "' + yo + '" right now.';
+        estadoYo.classList.remove('ok');
+      }
+    }
+    programar();
+  }
+
+  const btnCentrar = document.getElementById('yoCentrar');
+  if (btnCentrar) {
+    btnCentrar.addEventListener('click', function () {
+      if (!miCall || !flota[miCall] || !flota[miCall].position) { recalcYo(); return; }
+      const a = flota[miCall];
+      vista.k = Math.max(vista.k, 0.06);
+      vista.x = ancho / 2 - a.position.x * vista.k;
+      vista.y = alto / 2 - a.position.y * vista.k;
+      seleccion = miCall;
+      mostrarFicha();
+      programar();
+    });
+  }
+
+  function pintarPlanes(info) {
+    const el = document.getElementById('planesEstado');
+    if (!el) return;
+    if (!info) return;
+    if (info.status === 'ok') {
+      const n = Object.keys(planes).length;
+      const fuente = info.source === 'ws' ? 'the 24data WebSocket feed' : (info.channel ? '#' + info.channel : 'the flight plan channel');
+      if (n) {
+        el.textContent = 'Flight plans: ' + n + (n === 1 ? ' callsign' : ' callsigns') + ' on the map from ' + fuente;
+        el.classList.add('on');
+      } else {
+        el.textContent = 'Flight plans: live via ' + fuente + ' · no matching callsigns right now';
+        el.classList.remove('on');
+      }
+    } else if (info.status === 'off') {
+      el.textContent = 'Flight plans: ' + (info.detail || 'connecting…');
+      el.classList.remove('on');
+    } else {
+      el.textContent = 'Flight plans: ' + (info.source === 'discord' ? 'Discord error — ' : '24data WebSocket — ') + (info.detail || 'unavailable');
+      el.classList.remove('on');
+    }
+  }
+
+  function cargarFlota() {
+    const pAcft = fetch('/api/acft', { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    });
+    const pPlanes = fetch('/api/planes', { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).catch(function () { return null; });
+    Promise.all([pAcft, pPlanes]).then(function (res) {
+      const datos = res[0], info = res[1];
+      flota = datos && typeof datos === 'object' ? datos : {};
+      if (info) {
+        planes = info.planes && typeof info.planes === 'object' ? info.planes : {};
+        pintarPlanes(info);
+      }
+      if (seleccion && !flota[seleccion]) seleccion = null;
+      recalcYo();
+      mostrarFicha();
+      pintarEstado(false);
+      programar();
+    }).catch(function () {
+      pintarEstado(true);
+    });
+  }
+
+  document.querySelectorAll('[data-copiar]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const el = document.getElementById(btn.getAttribute('data-copiar'));
+      if (!el || !navigator.clipboard) return;
+      const texto = btn.textContent;
+      navigator.clipboard.writeText(el.textContent).then(function () {
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = texto; }, 1400);
+      });
+    });
+  });
+
+  new ResizeObserver(redimensionar).observe(caja);
+  redimensionar();
+  cargarFlota();
+  setInterval(cargarFlota, 3000);
+})();
+</script>
+</body>
+</html>
+"""
+
+
+LOGIN = """
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24Brief · Sign in with Discord</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='13' fill='%2315213b'/><rect x='5' y='12' width='6' height='40' rx='3' fill='%23c2185b'/><text x='36' y='43' font-family='Arial' font-weight='900' font-size='27' text-anchor='middle' fill='%23f4eddc'>24</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background-color: #f4eddc; background-image: linear-gradient(rgba(21, 33, 59, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(21, 33, 59, .05) 1px, transparent 1px); background-size: 30px 30px; color: #15213b; font-family: "Outfit", "Segoe UI", system-ui, sans-serif; display: grid; place-items: center; padding: 28px 18px; -webkit-font-smoothing: antialiased; }
+  .caja { width: 100%; max-width: 680px; background: #fbf7ec; border: 1.5px solid #15213b; border-radius: 16px; padding: 32px; box-shadow: 6px 6px 0 rgba(21, 33, 59, .14); }
+  .volver { display: inline-block; color: #6d6654; text-decoration: none; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 22px; }
+  .volver:hover { color: #c2185b; }
+  h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 40px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; color: #15213b; }
+  h1 em { font-style: normal; color: #c2185b; }
+  p { color: #3c4a68; line-height: 1.6; font-size: 14.5px; margin: 0 0 16px; }
+  ol, ul { color: #24314f; line-height: 1.65; font-size: 14px; padding-left: 20px; margin: 0 0 20px; }
+  li { margin-bottom: 10px; }
+  b { color: #15213b; }
+  a { color: #c2185b; font-weight: 600; }
+  code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; background: #fffdf6; border: 1px solid #cdbf9f; border-radius: 6px; padding: 2px 6px; color: #15213b; }
+  pre { margin: 10px 0 0; padding: 14px 16px; background: #fffdf6; border: 1.5px solid #15213b; border-radius: 10px; box-shadow: inset 3px 0 0 #c2185b; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.55; color: #15213b; white-space: pre-wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; margin-top: 6px; padding: 13px 22px; border: 2px solid #15213b; border-radius: 10px; background: #c2185b; color: #fff; text-decoration: none; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; box-shadow: 4px 4px 0 #15213b; transition: background .15s, transform .12s, box-shadow .12s; }
+  .btn:hover { background: #e11d6c; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #15213b; }
+  .btn svg { width: 18px; height: 18px; }
+  .error { margin: 0 0 18px; padding: 12px 14px; border: 1.5px solid #b91c1c; background: rgba(185, 28, 28, .07); color: #991b1b; font-size: 13.5px; line-height: 1.5; border-radius: 10px; }
+  .ok { margin: 0 0 18px; padding: 12px 14px; border: 1.5px solid #c2185b; background: rgba(194, 24, 91, .07); color: #c2185b; font-size: 13.5px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="caja">
+  <a class="volver" href="/">&larr; Back to 24Brief</a>
+  {% if error %}
+  <h1>Sign-in <em>problem</em></h1>
+  <div class="error">{{ error }}</div>
+  <a class="btn" href="/login">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+    Try again
+  </a>
+  {% elif listo %}
+  <h1>Discord sign-in <em>setup</em></h1>
+  <p>To sign in with Discord, 24Brief needs a Discord application's Client ID, Client Secret and the ATC24 server ID. You only have to do this once.</p>
+  <ol>
+    <li>Open the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a>, press <b>New Application</b> and give it any name (for example <b>24Brief</b>).</li>
+    <li>Go to <b>OAuth2</b>, copy the <b>Client ID</b>, press <b>Reset Secret</b> and copy the <b>Client Secret</b>.</li>
+    <li>In the same <b>OAuth2</b> page, under <b>Redirects</b>, add this exact URL:
+      <pre>{{ redirect }}</pre>
+    </li>
+    <li>In Discord, open <b>User Settings &rarr; Advanced</b> and turn on <b>Developer Mode</b>. Then right-click the <b>ATC24</b> server icon and press <b>Copy Server ID</b>.</li>
+    <li>In the folder that contains <code>app.py</code> (Downloads), create a file named <code>discord.json</code> with:
+      <pre>{
+  "client_id": "YOUR_CLIENT_ID",
+  "client_secret": "YOUR_CLIENT_SECRET",
+  "guild_id": "ATC24_SERVER_ID"
+}</pre>
+      Or set the environment variables <code>DISCORD_CLIENT_ID</code>, <code>DISCORD_CLIENT_SECRET</code> and <code>DISCORD_GUILD_ID</code> instead.
+    </li>
+    <li>Come back here and press <b>Sign in with Discord</b>. No bot, no privileged intents: 24Brief asks for the <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code> scopes (your username, the servers you are in, and your nickname in the ATC24 server) and refuses to sign in anyone who is not a member of the ATC24 server.</li>
+  </ol>
+  <a class="btn" href="/login">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+    Sign in with Discord
+  </a>
+  {% elif falta_guild %}
+  <h1>One last <em>step</em></h1>
+  <p>24Brief only lets members of the ATC24 Discord server sign in, so it needs the server's ID to check that. Your Client ID and Client Secret are already set.</p>
+  <ol>
+    <li>In Discord, open <b>User Settings &rarr; Advanced</b> and turn on <b>Developer Mode</b>.</li>
+    <li>Right-click the <b>ATC24</b> server icon in the server list and press <b>Copy Server ID</b>.</li>
+    <li>Open <code>discord.json</code> (in the folder with <code>app.py</code>) and put that number in the <code>guild_id</code> field:
+      <pre>{
+  "client_id": "YOUR_CLIENT_ID",
+  "client_secret": "YOUR_CLIENT_SECRET",
+  "guild_id": "PASTE_SERVER_ID_HERE"
+}</pre>
+      Or set the environment variable <code>DISCORD_GUILD_ID</code> instead.
+    </li>
+    <li>Come back here and press <b>Sign in with Discord</b>. Discord will list the <code>guilds</code> ("Check in what servers you are") and <code>guilds.members.read</code> ("See your nickname in a server") permissions — allow them so 24Brief can verify that you are in ATC24 and read your nickname there.</li>
+  </ol>
+  <a class="btn" href="/login">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+    Sign in with Discord
+  </a>
+  {% else %}
+  <h1>Sign in with <em>Discord</em></h1>
+  <p>Sign in with Discord to label your own aircraft on the live map.</p>
+  <ul>
+    <li>Your Discord account is used only to read your username, check that you are in the ATC24 server, and read your nickname there so your aircraft is highlighted on the map.</li>
+    <li>Set your nickname in the ATC24 Discord server to your Roblox username. A tag after a <code>|</code> is fine, for example <code>Pilot_Name | ATC24</code> &mdash; anything after <code>|</code> is ignored.</li>
+    <li>24Brief reads your Discord username and your ATC24 nickname (the <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code> scopes). Only your username and nickname are kept, in a signed session cookie.</li>
+  </ul>
+  <a class="btn" href="/login">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+    Sign in with Discord
+  </a>
+  {% endif %}
+</div>
+</body>
+</html>
+"""
+
+
+def _roblox_de_nick(nick):
+    nombre = str(nick or "").split("|", 1)[0].strip()
+    return nombre[:32]
+
+
+@app.route("/login")
+def login():
+    cfg = discord_cfg()
+    if not (cfg["client_id"] and cfg["client_secret"]):
+        return render_template_string(LOGIN, listo=True, error=None, redirect=request.url_root.rstrip("/") + "/callback", discord=None)
+    if not cfg["guild_id"]:
+        return render_template_string(LOGIN, listo=False, falta_guild=True, error=None, redirect=request.url_root.rstrip("/") + "/callback", discord=None)
+    estado = secrets.token_urlsafe(16)
+    session["dc_estado"] = estado
+    destino = cfg["redirect_uri"] or request.url_root.rstrip("/") + "/callback"
+    session["dc_redir"] = destino
+    url = DC_AUTORIZAR + "?" + urlencode({
+        "client_id": cfg["client_id"],
+        "response_type": "code",
+        "redirect_uri": destino,
+        "scope": "identify guilds guilds.members.read",
+        "state": estado,
+    })
+    return redirect(url)
+
+
+@app.route("/callback")
+def callback():
+    cfg = discord_cfg()
+    if request.args.get("error"):
+        return render_template_string(LOGIN, listo=False, error="Discord returned: " + request.args.get("error", ""), redirect="", discord=None)
+    estado = request.args.get("state", "")
+    esperado = session.pop("dc_estado", "")
+    codigo = request.args.get("code", "")
+    if not codigo or not esperado or not secrets.compare_digest(estado, esperado):
+        return render_template_string(LOGIN, listo=False, error="Invalid or expired sign-in attempt. Please try again.", redirect="", discord=None), 400
+    destino = session.pop("dc_redir", "") or cfg["redirect_uri"] or request.url_root.rstrip("/") + "/callback"
+    try:
+        r = requests.post(DC_TOKEN, data={
+            "client_id": cfg["client_id"],
+            "client_secret": cfg["client_secret"],
+            "grant_type": "authorization_code",
+            "code": codigo,
+            "redirect_uri": destino,
+        }, headers={"Accept": "application/json"}, timeout=15)
+        tokens = r.json()
+        if r.status_code != 200 or "access_token" not in tokens:
+            raise ValueError(tokens.get("error_description") or tokens.get("error") or f"HTTP {r.status_code}")
+        u = requests.get(DC_USUARIO, headers={"Authorization": "Bearer " + tokens["access_token"]}, timeout=15)
+        u.raise_for_status()
+        usuario = u.json()
+        gremios = None
+        miembro = None
+        if cfg["guild_id"]:
+            g = requests.get(DC_GREMIOS, headers={"Authorization": "Bearer " + tokens["access_token"]}, timeout=15)
+            g.raise_for_status()
+            gremios = g.json()
+            m = requests.get(DC_MIEMBRO.format(cfg["guild_id"]), headers={"Authorization": "Bearer " + tokens["access_token"]}, timeout=15)
+            if m.status_code == 200:
+                miembro = m.json()
+    except (requests.RequestException, ValueError) as exc:
+        return render_template_string(LOGIN, listo=False, error="Discord sign-in failed: " + str(exc), redirect="", discord=None), 502
+    if cfg["guild_id"]:
+        ids = [str(x.get("id", "")) for x in gremios if isinstance(x, dict)] if isinstance(gremios, list) else []
+        if cfg["guild_id"] not in ids:
+            return render_template_string(LOGIN, listo=False, error="This Discord account is not a member of the ATC24 server, so it cannot sign in. Join the ATC24 Discord server, then press Try again.", redirect="", discord=None), 403
+    did = str(usuario.get("id", ""))
+    nombre = str(usuario.get("global_name") or usuario.get("username") or "Pilot").strip()[:32]
+    session["discord"] = {
+        "id": did,
+        "username": str(usuario.get("username") or ""),
+        "nombre": nombre,
+        "avatar": str(usuario.get("avatar") or ""),
+        "roblox": _roblox_de_nick(miembro.get("nick") if isinstance(miembro, dict) else ""),
+    }
+    return redirect("/")
+
+
+@app.route("/logout")
+def logout():
+    session.pop("discord", None)
+    return redirect("/")
+
+
+@app.route("/")
+def inicio():
+    _ws24_asegurar()
+    plan = {}
+    for clave, valor in request.args.items():
+        plan[clave] = valor.strip().upper()
+
+    aero = aeronav()
+    discord = session.get("discord") if isinstance(session.get("discord"), dict) else None
+    yo = str(discord.get("roblox") or "") if discord else ""
+    mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo}
+    campos = ("callsign", "avion", "origen", "destino", "nivel")
+    if not all(plan.get(c) for c in campos):
+        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], discord=discord, yo=yo)
+
+    plan["reglas"] = "VFR" if plan.get("reglas") == "VFR" else "IFR"
+    digitos = re.sub(r"\D", "", plan["nivel"])
+    plan["fl"] = digitos[:3].zfill(3) if digitos else ""
+    if plan["fl"]:
+        plan["nivel"] = "FL" + plan["fl"]
+    velocidad = re.sub(r"\D", "", plan.get("velocidad", ""))
+    plan["velocidad"] = min(max(int(velocidad), 40), 2000) if velocidad else 250
+    try:
+        plan["semilla"] = min(max(int(plan.get("semilla", "1") or 1), 1), 99)
+    except ValueError:
+        plan["semilla"] = 1
+    try:
+        plan["opcion"] = max(0, int(plan.get("opcion", "0") or 0))
+    except ValueError:
+        plan["opcion"] = 0
+
+    controladores = consultar("/controllers")
+    atis = consultar("/atis")
+    graficos = {a.get("icao"): a for a in aero["airports"]}
+
+    aeropuertos = []
+    for codigo in (plan["origen"], plan["destino"]):
+        if controladores is None:
+            atc = "Unavailable"
+        else:
+            atc = ", ".join(
+                f"{c.get('position')}: {c['holder']}"
+                for c in controladores
+                if c.get("airport") == codigo and c.get("holder")
+            ) or "None"
+        info = next((x for x in atis or [] if x.get("airport") == codigo), None)
+        ficha = graficos.get(codigo)
+        cartas = []
+        if ficha:
+            por_categoria = {}
+            for carta in ficha.get("charts", []):
+                por_categoria.setdefault(carta.get("category", "OTHER"), []).append({
+                    "id": carta.get("id", ""),
+                    "titulo": carta.get("title", ""),
+                    "url": f"{AERONAV}/app#{codigo}/{carta.get('id', '')}",
+                })
+            for clave, etiqueta in CATEGORIAS:
+                if clave in por_categoria:
+                    cartas.append({
+                        "titulo": etiqueta,
+                        "abierto": clave in ("SID", "STAR", "APP"),
+                        "lista": por_categoria.pop(clave),
+                    })
+            for clave, lista in por_categoria.items():
+                cartas.append({"titulo": clave, "abierto": False, "lista": lista})
+        aeropuertos.append({
+            "codigo": codigo,
+            "nombre": ficha.get("name", "") if ficha else "",
+            "atc": atc,
+            "atis": info.get("content") if info else None,
+            "atis_letra": info.get("letter") if info else None,
+            "cartas": cartas,
+        })
+
+    rutas = generar_rutas(
+        plan["origen"], plan["destino"], plan["semilla"], aero["nav"], aero["fixes"], aero["proc"]
+    )
+    elegida = None
+    if rutas:
+        plan["opcion"] = min(plan["opcion"], len(rutas) - 1)
+        elegida = rutas[plan["opcion"]]
+    else:
+        plan["opcion"] = 0
+        if plan["origen"] in aero["nav"] and plan["destino"] in aero["nav"] and plan["origen"] != plan["destino"]:
+            puntos = [aero["nav"][plan["origen"]], aero["nav"][plan["destino"]]]
+            elegida = {
+                "names": [],
+                "points": puntos,
+                "distance": distancia_nm(puntos[0], puntos[1]),
+                "sid": "",
+                "star": "",
+                "via": "Direct",
+                "text": f"{plan['origen']} DCT {plan['destino']}",
+            }
+
+    if elegida:
+        plan["ruta"] = elegida["text"]
+        plan["sid"] = elegida["sid"]
+        plan["star"] = elegida["star"]
+        plan["via"] = elegida["via"]
+        coords = dict(aero["nav"])
+        coords.update(aero["fixes"])
+        nombres = [plan["origen"]] + elegida["names"] + [plan["destino"]]
+        legs = []
+        total_nm = 0.0
+        for a, b in zip(nombres, nombres[1:]):
+            if a not in coords or b not in coords:
+                legs = []
+                total_nm = None
+                break
+            nm = distancia_nm(coords[a], coords[b])
+            total_nm += nm
+            legs.append((b, nm))
+        if total_nm is None:
+            total_nm = elegida["distance"]
+            legs = []
+        puntos = elegida["points"]
+    else:
+        plan["ruta"] = f"{plan['origen']} DCT {plan['destino']}"
+        plan["sid"] = plan["star"] = ""
+        plan["via"] = "Direct"
+        legs, total_nm, puntos = [], None, []
+
+    ete = formato_ete(total_nm / plan["velocidad"] * 60) if total_nm is not None else None
+    plan["distancia"] = f"{total_nm:.0f} NM" if total_nm is not None else "—"
+    plan["ete"] = ete or "—"
+
+    opciones = []
+    for i, r in enumerate(rutas):
+        opciones.append({
+            "indice": i + 1,
+            "text": r["text"],
+            "names": " ".join(r["names"]) or "DCT",
+            "sid": r["sid"],
+            "star": r["star"],
+            "via": r["via"],
+            "distancia": f"{r['distance']:.0f} NM",
+            "ete": formato_ete(r["distance"] / plan["velocidad"] * 60),
+            "activa": i == plan["opcion"],
+            "url": url_vuelo(plan, opcion=i),
+        })
+    url_otras = url_vuelo(plan, semilla=plan["semilla"] + 1 if plan["semilla"] < 99 else 1, opcion=0)
+
+    remarks = [
+        f"RMK/FLIGHT RULES {plan['reglas']}",
+        f"RMK/FLIGHT LEVEL {plan['nivel']}",
+        f"RMK/CRUISE SPEED {plan['velocidad']} KT",
+    ]
+    if plan["sid"]:
+        remarks.append(f"RMK/SID {_codigo(plan['sid'])}")
+    if plan["star"]:
+        remarks.append(f"RMK/STAR {_codigo(plan['star'])}")
+    remarks.append(f"RMK/ROUTE {plan['ruta']}")
+    if total_nm is not None:
+        remarks.append(f"RMK/DISTANCE {total_nm:.0f} NM")
+    if ete:
+        remarks.append(f"RMK/ETE {ete}")
+    for a in aeropuertos:
+        if a["atis_letra"]:
+            remarks.append(f"RMK/ATIS {a['codigo']} INFO {a['atis_letra']}")
+
+    cabecera = [
+        f"CALLSIGN : {plan['callsign']}",
+        f"AVION    : {plan['avion']}",
+        f"REGLAS   : {plan['reglas']}",
+        f"ORIGEN   : {plan['origen']}",
+        f"DESTINO  : {plan['destino']}",
+        f"NIVEL    : {plan['nivel']}",
+        f"VELOCIDAD: {plan['velocidad']} KT",
+    ]
+    if plan["sid"]:
+        cabecera.append(f"SID      : {plan['sid']}")
+    if plan["star"]:
+        cabecera.append(f"STAR     : {plan['star']}")
+    cabecera += [
+        f"RUTA     : {plan['ruta']}",
+        f"DISTANCIA: {plan['distancia']}",
+        f"ETE      : {plan['ete']}",
+    ]
+    partes = ["\n".join(cabecera)]
+    if legs:
+        filas = [f"{'PUNTO':<8}{'TRAMO NM':>10}{'ACUM NM':>10}", f"{plan['origen']:<8}"]
+        acum = 0.0
+        for nombre, nm in legs:
+            acum += nm
+            filas.append(f"{nombre:<8}{nm:>10.1f}{acum:>10.1f}")
+        partes.append("NAVLOG\n" + "\n".join(filas))
+    partes.append("REMARKS\n" + "\n".join("  " + r for r in remarks))
+    hoja = "\n\n".join(partes)
+
+    comando = comando_discord(plan)
+    mapa["plan"] = {
+        "callsign": plan["callsign"],
+        "origen": plan["origen"],
+        "destino": plan["destino"],
+        "ruta": puntos,
+    }
+
+    return render_template_string(
+        PAGINA,
+        plan=plan,
+        datos=plan,
+        mapa=mapa,
+        mundo=aero["world"],
+        aeropuertos=aeropuertos,
+        hoja=hoja,
+        comando=comando,
+        opciones=opciones,
+        url_otras=url_otras,
+        discord=discord,
+        yo=yo,
+    )
+
+
+@app.route("/api/acft")
+def api_acft():
+    _ws24_asegurar()
+    datos = _ws24_acft()
+    if datos is None:
+        datos = consultar("/acft-data")
+    if datos is None:
+        return jsonify({"error": "24data unavailable"}), 503
+    return jsonify(datos)
+
+
+@app.route("/api/planes")
+def api_planes():
+    _ws24_asegurar()
+    if _ws24_activo():
+        acft = _ws24_acft() or consultar("/acft-data") or {}
+        with _ws24_lock:
+            planes = [dict(p) for p in _ws24["planes"].values()]
+        return jsonify({"planes": _planes_ws(acft, planes), "status": "ok", "source": "ws", "channel": "", "detail": ""})
+    cfg = discord_cfg()
+    msgs, canal, status, detalle = mensajes_planes(cfg)
+    if status == "off":
+        with _ws24_lock:
+            error = _ws24["error"]
+        if error:
+            return jsonify({"planes": {}, "status": "error", "source": "ws", "channel": "", "detail": error})
+        return jsonify({"planes": {}, "status": "off", "source": "ws", "channel": "", "detail": "connecting to the 24data WebSocket…"})
+    if status == "error":
+        return jsonify({"planes": {}, "status": "error", "source": "discord", "channel": canal, "detail": detalle})
+    acft = consultar("/acft-data") or {}
+    return jsonify({"planes": _planes_activos(acft, msgs), "status": "ok", "source": "discord", "channel": canal, "detail": ""})
+
+
+if __name__ == "__main__":
+    _ws24_asegurar()
+    app.run()

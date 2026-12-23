@@ -1,0 +1,46 @@
+# 24Brief
+
+Flight dispatch and briefing web app for the ATC24 community (PTFS on Roblox). A single-file Flask app (`app.py`) with an inline HTML/CSS/JS frontend.
+
+## Features
+
+- Live traffic map on AeroNav world tiles, fed by the 24data WebSocket (`wss://24data.ptfs.app/wss`) with REST fallback
+- Flight-plan matching: filed callsigns, structured boarding-pass card for each aircraft, persisted plan cache
+- SimBrief-style OFP, `REMARKS`, and Discord `/createflightplan` command with copy buttons
+- AeroNav chart links per airport, online controllers and ATIS
+- Automatic route generation ported from AeroNav's route planner (SID/STAR-labelled options)
+- Discord OAuth login restricted to members of the ATC24 server; Roblox username read from the member's server nickname
+- Aeronautical-chart paper theme with a dark mode toggle
+
+## Run locally
+
+```bash
+pip install -r requirements.txt
+python app.py
+```
+
+Open http://127.0.0.1:5000
+
+> Use a single process — the 24data WebSocket thread and caches live in memory, and 24data allows at most 3 simultaneous WebSocket connections.
+
+## Configuration
+
+Copy your Discord application credentials into `discord.json` (git-ignored) in the same folder as `app.py`, or set environment variables:
+
+| Key | Env var |
+|---|---|
+| `client_id` | `DISCORD_CLIENT_ID` |
+| `client_secret` | `DISCORD_CLIENT_SECRET` |
+| `guild_id` | `DISCORD_GUILD_ID` |
+| `redirect_uri` | `DISCORD_REDIRECT_URI` |
+
+In the Discord Developer Portal add your callback URL (e.g. `http://127.0.0.1:5000/callback`) under **OAuth2 → Redirects**, and use the scopes `identify`, `guilds`, `guilds.members.read`.
+
+Never commit `discord.json` or any bot token.
+
+## Credits
+
+- Data: [24data](https://24data.ptfs.app)
+- Charts, routes and map: [AeroNav Charts](https://aeronav.space)
+
+Unofficial planner for ATC24 / PTFS. Not for real-world aviation.
