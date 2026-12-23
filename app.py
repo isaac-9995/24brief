@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 import requests
 from flask import Flask, jsonify, redirect, request, render_template_string, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 try:
     import websocket
@@ -19,6 +20,7 @@ except ImportError:
     websocket = None
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 API = "https://24data.ptfs.app"
 AERONAV = "https://aeronav.space"
 TTL = {"/acft-data": 3, "/controllers": 6, "/atis": 6}
@@ -2292,6 +2294,16 @@ def api_planes():
     return jsonify({"planes": _planes_activos(acft, msgs), "status": "ok", "source": "discord", "channel": canal, "detail": ""})
 
 
+@app.route("/healthz")
+def healthz():
+    return jsonify({"ok": True})
+
+
 if __name__ == "__main__":
     _ws24_asegurar()
-    app.run()
+    puerto = int(os.environ.get("PORT", "5000"))
+    try:
+        from waitress import serve
+        serve(app, host="0.0.0.0", port=puerto, threads=8)
+    except ImportError:
+        app.run(host="0.0.0.0", port=puerto)

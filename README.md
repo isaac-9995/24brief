@@ -38,6 +38,15 @@ In the Discord Developer Portal add your callback URL (e.g. `http://127.0.0.1:50
 
 Never commit `discord.json` or any bot token.
 
+## Deploy on Render (free)
+
+The repo includes `render.yaml` for a free Render web service.
+
+1. Open https://render.com/deploy?repo=https://github.com/isaac-9995/24brief and sign in with GitHub.
+2. When prompted, fill the environment variables: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`, and `DISCORD_REDIRECT_URI` = `https://<your-service>.onrender.com/callback`.
+3. Add the same callback URL in the Discord Developer Portal under **OAuth2 → Redirects**.
+4. Free services sleep after 15 minutes without traffic; the first request takes about a minute to wake.
+
 ## Credits
 
 - Data: [24data](https://24data.ptfs.app)
