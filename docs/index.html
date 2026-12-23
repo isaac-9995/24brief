@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>24Brief — Flight Dispatch for ATC24 / PTFS</title>
 <meta name="description" content="24Brief is a free flight dispatch and briefing web app for the ATC24 community on PTFS: live traffic map, filed flight plans, AeroNav charts and automatic route generation.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='13' fill='%2315213b'/><rect x='5' y='12' width='6' height='40' rx='3' fill='%23c2185b'/><text x='36' y='43' font-family='Arial' font-weight='900' font-size='27' text-anchor='middle' fill='%23f4eddc'>24</text></svg>">
+<link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -58,7 +58,7 @@
   a { color: var(--ink); }
   header { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 13px 32px; background: var(--header-bg); backdrop-filter: blur(12px); border-bottom: 2px solid var(--ink); }
   .marca { display: flex; align-items: center; gap: 11px; text-decoration: none; }
-  .logo-badge { width: 38px; height: 38px; border-radius: 9px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 19px; box-shadow: 3px 3px 0 var(--magenta); }
+  .logo-badge { width: 40px; height: 40px; border-radius: 10px; display: block; background: #fbf7ec; box-shadow: 3px 3px 0 var(--magenta); flex-shrink: 0; }
   .marca-txt { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
   .marca-txt i { font-style: normal; color: var(--magenta); }
   .marca-txt small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
@@ -131,7 +131,7 @@
 <body>
 <header>
   <a class="marca" href="#">
-    <span class="logo-badge">&#9992;</span>
+    <img class="logo-badge" src="logo.png" alt="24Brief logo">
     <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
   </a>
   <div class="header-der">

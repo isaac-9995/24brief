@@ -11,7 +11,7 @@ import time
 from urllib.parse import urlencode
 
 import requests
-from flask import Flask, jsonify, redirect, request, render_template_string, session
+from flask import Flask, jsonify, redirect, request, render_template_string, send_file, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 try:
@@ -916,7 +916,7 @@ PAGINA = """
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>24Brief · Flight briefing for ATC24</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='13' fill='%2315213b'/><rect x='5' y='12' width='6' height='40' rx='3' fill='%23c2185b'/><text x='36' y='43' font-family='Arial' font-weight='900' font-size='27' text-anchor='middle' fill='%23f4eddc'>24</text></svg>">
+<link rel="icon" type="image/png" href="/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -981,7 +981,7 @@ PAGINA = """
   a { color: var(--ink); }
   header { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 13px 32px; background: var(--header-bg); backdrop-filter: blur(12px); border-bottom: 2px solid var(--ink); }
   .marca { display: flex; align-items: center; gap: 11px; text-decoration: none; }
-  .logo-badge { width: 38px; height: 38px; border-radius: 9px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 19px; box-shadow: 3px 3px 0 var(--magenta); }
+  .logo-badge { width: 42px; height: 42px; border-radius: 10px; display: block; background: #fbf7ec; box-shadow: 3px 3px 0 var(--magenta); flex-shrink: 0; }
   .marca-txt { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
   .marca-txt i { font-style: normal; color: var(--magenta); }
   .marca-txt small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
@@ -1119,7 +1119,7 @@ PAGINA = """
   @media (max-width: 980px) {
     header { padding: 12px 18px; }
     .marca-txt { font-size: 21px; }
-    .logo-badge { width: 34px; height: 34px; font-size: 17px; }
+    .logo-badge { width: 34px; height: 34px; }
     .aero-pill { padding: 5px 12px 5px 5px; font-size: 11.5px; gap: 8px; }
     .aero-pill img { width: 22px; height: 22px; }
     .hero { padding: 28px 18px 4px; }
@@ -1136,7 +1136,7 @@ PAGINA = """
 <body>
 <header>
   <a class="marca" href="/">
-    <span class="logo-badge">&#9992;</span>
+    <img class="logo-badge" src="/logo.png" alt="24Brief logo">
     <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
   </a>
   <div class="header-der">
@@ -1895,7 +1895,7 @@ LOGIN = """
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>24Brief · Sign in with Discord</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='13' fill='%2315213b'/><rect x='5' y='12' width='6' height='40' rx='3' fill='%23c2185b'/><text x='36' y='43' font-family='Arial' font-weight='900' font-size='27' text-anchor='middle' fill='%23f4eddc'>24</text></svg>">
+<link rel="icon" type="image/png" href="/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -1905,6 +1905,10 @@ LOGIN = """
   .caja { width: 100%; max-width: 680px; background: #fbf7ec; border: 1.5px solid #15213b; border-radius: 16px; padding: 32px; box-shadow: 6px 6px 0 rgba(21, 33, 59, .14); }
   .volver { display: inline-block; color: #6d6654; text-decoration: none; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 22px; }
   .volver:hover { color: #c2185b; }
+  .marca-login { display: flex; width: fit-content; align-items: center; gap: 10px; text-decoration: none; margin-bottom: 16px; }
+  .marca-login img { width: 42px; height: 42px; border-radius: 10px; display: block; box-shadow: 3px 3px 0 #c2185b; }
+  .marca-login span { font-size: 23px; font-weight: 800; letter-spacing: -.03em; color: #15213b; line-height: 1; }
+  .marca-login em { font-style: normal; color: #c2185b; }
   h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 40px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; color: #15213b; }
   h1 em { font-style: normal; color: #c2185b; }
   p { color: #3c4a68; line-height: 1.6; font-size: 14.5px; margin: 0 0 16px; }
@@ -1923,6 +1927,10 @@ LOGIN = """
 </head>
 <body>
 <div class="caja">
+  <a class="marca-login" href="/">
+    <img src="/logo.png" alt="24Brief logo">
+    <span>24<em>Brief</em></span>
+  </a>
   <a class="volver" href="/">&larr; Back to 24Brief</a>
   {% if error %}
   <h1>Sign-in <em>problem</em></h1>
@@ -2350,6 +2358,15 @@ def api_planes():
         return jsonify({"planes": {}, "status": "error", "source": "discord", "channel": canal, "detail": detalle})
     acft = consultar("/acft-data") or {}
     return jsonify({"planes": _planes_activos(acft, msgs), "status": "ok", "source": "discord", "channel": canal, "detail": ""})
+
+
+@app.route("/logo.png")
+def logo_png():
+    return send_file(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "logo.png"),
+        mimetype="image/png",
+        max_age=86400,
+    )
 
 
 @app.route("/healthz")

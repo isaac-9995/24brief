@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.png" width="128" alt="24Brief logo"></p>
+
 # 24Brief
 
 Flight dispatch and briefing web app for the ATC24 community (PTFS on Roblox). A single-file Flask app (`app.py`) with an inline HTML/CSS/JS frontend.
