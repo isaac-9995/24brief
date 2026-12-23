@@ -14,7 +14,7 @@ Project page: https://isaac-9995.github.io/24brief/
 - SimBrief-style OFP, `REMARKS`, and Discord `/createflightplan` command with copy buttons
 - Airport chart catalog crawled from the public AeroNav Charts Google Drive (one folder per ICAO), with online controllers and ATIS
 - Automatic route generation ported from AeroNav's route planner (SID/STAR-labelled options)
-- Discord OAuth login restricted to members of the ATC24 server; Roblox username read from the member's server nickname
+- Discord OAuth login required for the pilot client (full-screen sign-in gate with Terms/Privacy agreement), restricted to members of the ATC24 server; Roblox username read from the member's server nickname
 - Aeronautical-chart paper theme with a dark mode toggle
 
 ## Run locally
