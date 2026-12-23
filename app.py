@@ -2715,10 +2715,6 @@ INICIO = """
   .aero-pill b { color: var(--ink); font-weight: 700; }
   .aero-pill img { width: 26px; height: 26px; object-fit: contain; border-radius: 6px; background: #fff; display: block; border: 1px solid var(--line); }
   .aero-pill:hover { background: var(--surface); color: var(--ink); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
-  .dc-pill svg { width: 20px; height: 20px; color: #5865f2; flex-shrink: 0; }
-  .dc-pill:hover { border-color: #5865f2; }
-  .yo-inicial { width: 26px; height: 26px; border-radius: 6px; background: var(--magenta-fill); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
-  .user-pill:hover { border-color: var(--magenta); }
   .tema-btn { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; flex-shrink: 0; }
   .tema-btn:hover { background: var(--surface); color: var(--magenta); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
   .tema-btn svg { width: 20px; height: 20px; display: block; }
@@ -2804,12 +2800,6 @@ INICIO = """
       <img src="https://aeronav.space/assets/logo-mark.webp" alt="AeroNav">
       <span>Powered by <b>AeroNav Charts</b></span>
     </a>
-    {% if discord %}
-    <a class="aero-pill user-pill" href="/logout" title="Sign out">
-      <span class="yo-inicial">{{ discord.nombre[:1]|upper }}</span>
-      <span>Signed in as <b>{{ discord.nombre }}</b> &middot; Sign out</span>
-    </a>
-    {% endif %}
     <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
     <button type="button" class="tema-btn" id="temaBtn" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
       <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></svg>
