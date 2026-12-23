@@ -1193,6 +1193,7 @@ PAGINA = """
   .leyenda { display: flex; gap: 14px; font-size: 11.5px; color: var(--ink2); flex-wrap: wrap; }
   .pt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; box-shadow: 0 0 0 1px var(--ring); }
   .lin { display: inline-block; width: 16px; height: 0; border-top: 2px dashed #0ea5e9; margin-right: 6px; vertical-align: middle; }
+  .wp { display: inline-block; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #cbd5e1; margin-right: 5px; vertical-align: middle; }
   .planes-estado { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); margin: 10px 0 0; }
   .planes-estado.on { color: var(--sky); }
   .nota-mapa { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
@@ -1425,6 +1426,7 @@ PAGINA = """
           <span><i class="pt" style="background:#38bdf8"></i>Flight plan filed</span>
           <span><i class="pt" style="background:#f6be00"></i>Your flight</span>
           <span><i class="lin"></i>Airspace boundary</span>
+          <span><i class="wp"></i>Waypoint</span>
         </div>
         <span class="suave" style="letter-spacing:.04em">24data &middot; AeroNav map</span>
       </div>
@@ -1529,6 +1531,7 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   const aeropuertos = MAPA.aeropuertos || {};
   const aire = MAPA.aire || [];
   const sectores = MAPA.sectores || [];
+  const fixos = MAPA.fixos || [];
   const plan = MAPA.plan;
   const planCall = plan && plan.callsign ? plan.callsign.toUpperCase() : '';
   const indice = {};
@@ -1650,6 +1653,34 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
         ctx.rotate(s[3] * Math.PI / 180);
         ctx.fillText(s[0], 0, 0);
         ctx.restore();
+      });
+      ctx.restore();
+    }
+    if (fixos.length) {
+      const conNombre = vista.k >= 0.018;
+      const t = 3.4;
+      ctx.save();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
+      ctx.fillStyle = 'rgba(10, 10, 10, 0.5)';
+      ctx.font = '9px "JetBrains Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      fixos.forEach(function (f) {
+        const xy = proy([f[1], f[2]]);
+        if (xy[0] < -20 || xy[1] < -20 || xy[0] > ancho + 20 || xy[1] > alto + 20) return;
+        ctx.beginPath();
+        ctx.moveTo(xy[0], xy[1] - t);
+        ctx.lineTo(xy[0] + t, xy[1] + t - 1);
+        ctx.lineTo(xy[0] - t, xy[1] + t - 1);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(10, 10, 10, 0.5)';
+        ctx.fill();
+        ctx.stroke();
+        if (conNombre) {
+          ctx.fillStyle = 'rgba(203, 213, 225, 0.92)';
+          ctx.fillText(f[0], xy[0] + t + 3, xy[1] - 5);
+        }
       });
       ctx.restore();
     }
@@ -2473,7 +2504,8 @@ def inicio():
     aero = aeronav()
     discord = session.get("discord") if isinstance(session.get("discord"), dict) else None
     yo = str(discord.get("roblox") or "") if discord else ""
-    mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE}
+    fixos = sorted([n, p[0], p[1]] for n, p in aero["fixes"].items() if n.isalnum())
+    mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE, "fixos": fixos}
     campos = ("callsign", "avion", "origen", "destino", "nivel")
     if not all(plan.get(c) for c in campos):
         return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, yo=yo)
