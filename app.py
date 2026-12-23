@@ -1155,6 +1155,8 @@ PAGINA = """
   footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 22px 32px 34px; max-width: 1560px; margin: 0 auto; color: var(--muted); font-size: 12.5px; }
   footer a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--line); font-weight: 600; }
   footer a:hover { color: var(--magenta); border-color: var(--magenta); }
+  .footer-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .footer-links .pill { padding: 6px 12px; font-size: 10.5px; }
   @media (max-width: 980px) {
     header { padding: 12px 18px; }
     .marca-txt { font-size: 21px; }
@@ -1419,6 +1421,10 @@ PAGINA = """
 <footer>
   <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
   <span>Data: <a href="https://24data.ptfs.app" target="_blank" rel="noopener">24data</a> &middot; Charts, routes and map: <a href="https://aeronav.space" target="_blank" rel="noopener">AeroNav Charts</a></span>
+  <span class="footer-links">
+    <a class="pill" href="/privacy">Privacy Policy</a>
+    <a class="pill" href="/terms">Terms of Service</a>
+  </span>
 </footer>
 
 <div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Chart viewer" aria-hidden="true">
@@ -2118,6 +2124,165 @@ LOGIN = """
 """
 
 
+LEGAL = """
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24Brief &middot; {{ titulo }}</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #f4eddc; --paper2: #fbf7ec; --ink: #15213b; --ink2: #3c4a68; --muted: #6d6654; --line: #cdbf9f; --magenta: #c2185b; --surface: #fffdf6; --grid: rgba(21, 33, 59, .05); --shadow: rgba(21, 33, 59, .12); --magenta-soft: rgba(194, 24, 91, .07); --shadow-soft: rgba(21, 33, 59, .16); }
+  html[data-theme="dark"] { --paper: #0c1322; --paper2: #121b30; --ink: #efe8d5; --ink2: #c2c9dc; --muted: #8e97ae; --line: #2d3b58; --magenta: #f0468a; --surface: #0f1729; --grid: rgba(239, 232, 214, .045); --shadow: rgba(0, 0, 0, .45); --magenta-soft: rgba(240, 70, 138, .14); --shadow-soft: rgba(0, 0, 0, .5); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 30px 30px; color: var(--ink); font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .2s, color .2s; }
+  a { color: var(--magenta); font-weight: 600; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 24px; border-bottom: 2px solid var(--ink); }
+  .marca { display: flex; align-items: center; gap: 11px; text-decoration: none; }
+  .marca img { width: 40px; height: 40px; border-radius: 10px; display: block; background: #fbf7ec; box-shadow: 3px 3px 0 var(--magenta); }
+  .marca span { font-size: 24px; font-weight: 800; letter-spacing: -.03em; color: var(--ink); line-height: 1; }
+  .marca em { font-style: normal; color: var(--magenta); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none; box-shadow: 2px 2px 0 var(--shadow-soft); transition: background .15s, color .15s, transform .15s, box-shadow .12s; white-space: nowrap; }
+  .pill:hover { background: var(--ink); color: var(--paper); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 24px 28px; }
+  .eyebrow { display: inline-flex; padding: 5px 11px; border-radius: 6px; border: 1.5px solid var(--magenta); background: var(--magenta-soft); color: var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  h1 { margin: 14px 0 8px; font-size: clamp(30px, 4.5vw, 46px); line-height: 1.05; font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+  h1 em { font-style: normal; color: var(--magenta); }
+  .fecha { margin: 0 0 24px; color: var(--muted); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11.5px; }
+  .caja { background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 28px 30px; box-shadow: 5px 5px 0 var(--shadow); }
+  h2 { margin: 26px 0 8px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+  .caja h2:first-child { margin-top: 0; }
+  p, li { color: var(--ink2); font-size: 14.5px; line-height: 1.65; }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  li { margin-bottom: 7px; }
+  b { color: var(--ink); }
+  code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+  footer { max-width: 860px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 24px 34px; color: var(--muted); font-size: 12.5px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pills .pill { padding: 6px 12px; font-size: 10.5px; }
+</style>
+<script>try { if (localStorage.getItem('24brief-tema') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { }</script>
+</head>
+<body>
+<header>
+  <a class="marca" href="/"><img src="/logo.png" alt="24Brief logo"><span>24<em>Brief</em></span></a>
+  <a class="pill" href="/">&larr; Back to 24Brief</a>
+</header>
+<main>
+  <span class="eyebrow">Legal</span>
+  {% if tipo == 'privacy' %}
+  <h1>Privacy <em>Policy</em></h1>
+  <p class="fecha">Last updated: December 23, 2026</p>
+  <div class="caja">
+    <p>24Brief is a free, unofficial flight-dispatch and briefing web app for the ATC24 community (PTFS on Roblox). This page explains what information 24Brief handles when you use it. In short: there are no 24Brief accounts, no analytics and no advertising, and nothing is sold or shared for marketing.</p>
+
+    <h2>1. Information you enter</h2>
+    <p>The flight form asks for callsign, aircraft, origin, destination, flight level and rules. These values are used to build your briefing and are passed to the data sources that need them (24data for airport information, AeroNav for routes and charts). The form is submitted in the page address, so these values appear in the URL &mdash; please don't type personal information into the form fields.</p>
+
+    <h2>2. Signing in with Discord (optional)</h2>
+    <p>You can use 24Brief without signing in. If you press <b>Sign in with Discord</b>, 24Brief asks Discord for the <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code> scopes. They are used only to:</p>
+    <ul>
+      <li>read your Discord username;</li>
+      <li>check that you are a member of the ATC24 Discord server (sign-in is refused otherwise);</li>
+      <li>read your nickname in that server, where the part before a <code>|</code> is taken as your Roblox username so your aircraft can be highlighted on the map.</li>
+    </ul>
+    <p>24Brief never sees your Discord password. Only your Discord username and the Roblox username read from the nickname are kept, inside a signed session cookie in your browser. They are not stored in a database, sold or shared. Discord processes the sign-in itself under Discord's own Privacy Policy.</p>
+
+    <h2>3. Live traffic and public data</h2>
+    <p>Aircraft positions, callsigns, player names, filed flight plans, online controllers and ATIS come from the public 24data feed and are shown as they arrive. Charts, routes and map tiles come from AeroNav Charts. 24Brief does not control this data and shows it as-is.</p>
+
+    <h2>4. Cookies and local storage</h2>
+    <ul>
+      <li><b>Session cookie:</b> set only after a successful Discord sign-in. It holds your Discord username and linked Roblox username and is needed to keep you signed in. It is removed when you sign out (<code>/logout</code>) or clear cookies.</li>
+      <li><b>Local storage:</b> the <code>24brief-tema</code> key remembers whether you chose light or dark mode. It stays in your browser and is not sent to the server.</li>
+    </ul>
+    <p>There are no tracking, analytics or advertising cookies.</p>
+
+    <h2>5. Third-party services</h2>
+    <p>To work, 24Brief contacts the following services, each governed by its own privacy policy:</p>
+    <ul>
+      <li><b>24data</b> (24data.ptfs.app) &mdash; live traffic, flight plans, controllers and ATIS.</li>
+      <li><b>AeroNav Charts</b> (aeronav.space) &mdash; routes, charts and map tiles; chart images are loaded through Google Drive / googleusercontent.com, and fonts through Google Fonts.</li>
+      <li><b>Discord</b> (discord.com) &mdash; optional sign-in.</li>
+      <li><b>GitHub</b> (github.com) &mdash; source code and project page, and the hosting provider that runs the app.</li>
+    </ul>
+
+    <h2>6. Retention</h2>
+    <p>Your session cookie lasts until you sign out or clear it. On the server, live data and recently seen flight plans are kept in memory (plans for about six hours, so they can be matched to live aircraft) and are lost on restart. When 24Brief is run locally by its owner, the flight-plan cache is also saved to a local file on that computer. The hosting provider may keep standard server logs.</p>
+
+    <h2>7. Your choices</h2>
+    <p>You can use 24Brief without signing in, sign out at any time, clear cookies and clear local storage. Because there is no account database, there is nothing stored about you on the server to request or download.</p>
+
+    <h2>8. Children</h2>
+    <p>24Brief is not directed at children under 13 (or the minimum age required to use Discord or Roblox in your country).</p>
+
+    <h2>9. Changes to this policy</h2>
+    <p>This policy may be updated from time to time; the date at the top shows the latest version.</p>
+
+    <h2>10. Contact</h2>
+    <p>Questions about privacy can be raised on the project's GitHub page: <a href="https://github.com/isaac-9995/24brief/issues" target="_blank" rel="noopener">github.com/isaac-9995/24brief</a>.</p>
+  </div>
+  {% else %}
+  <h1>Terms of <em>Service</em></h1>
+  <p class="fecha">Last updated: December 23, 2026</p>
+  <div class="caja">
+    <p>By using 24Brief you agree to these terms. If you do not agree, please do not use the app.</p>
+
+    <h2>1. What 24Brief is</h2>
+    <p>24Brief is a free, open-source, unofficial flight-dispatch and briefing tool for the ATC24 community on PTFS (Roblox). It is not affiliated with, endorsed by or sponsored by ATC24, PTFS, Roblox, 24data, AeroNav Charts or Discord. All names and marks belong to their owners.</p>
+    <p><b>Not for real-world aviation.</b> Routes, charts, flight levels, distances, times and all other information are provided for a Roblox game. Never use them for real flight planning or navigation.</p>
+
+    <h2>2. Acceptable use</h2>
+    <ul>
+      <li>Do not break the law or these terms.</li>
+      <li>Do not overload, scrape, disrupt or try to bypass the limits or security of 24Brief or of the services behind it (24data, AeroNav, Discord).</li>
+      <li>Do not use 24Brief to harass others or to misuse other players' information or Discord identity.</li>
+      <li>Do not present 24Brief as an official ATC24, PTFS, AeroNav or 24data service.</li>
+    </ul>
+
+    <h2>3. Discord sign-in</h2>
+    <p>Signing in is optional and only available to members of the ATC24 Discord server. You are responsible for your own Discord account. Access may be refused or removed, for example if you leave the server or breach these terms.</p>
+
+    <h2>4. Third-party data</h2>
+    <p>Traffic, ATIS, flight plans, charts and routes come from public 24data and AeroNav data and from what you type into the form. They may be inaccurate, incomplete or out of date, and they may change at any time. Always check against the official in-game information.</p>
+
+    <h2>5. Availability and changes</h2>
+    <p>24Brief is provided free of charge, &ldquo;as is&rdquo; and &ldquo;as available&rdquo;, without warranties of any kind. Features may change, break or be removed, and the app may be unavailable at any time, without notice. Cached data may be reset.</p>
+
+    <h2>6. Limitation of liability</h2>
+    <p>To the maximum extent permitted by law, 24Brief and its contributors are not liable for any indirect, incidental or consequential damages, loss of data, or losses arising from the use of or inability to use the app. Nothing in these terms limits liability that cannot be limited by law.</p>
+
+    <h2>7. Intellectual property</h2>
+    <p>The 24Brief source code is published on GitHub. Data, chart images and marks from 24data, AeroNav, PTFS, Roblox and Discord belong to their respective owners and may not be copied except as their own terms allow.</p>
+
+    <h2>8. Termination</h2>
+    <p>Access may be suspended or refused if these terms are breached.</p>
+
+    <h2>9. Changes to these terms</h2>
+    <p>These terms may be updated from time to time; the date at the top shows the latest version. Continuing to use 24Brief after a change means you accept the updated terms.</p>
+
+    <h2>10. Contact</h2>
+    <p>Questions about these terms can be raised on the project's GitHub page: <a href="https://github.com/isaac-9995/24brief/issues" target="_blank" rel="noopener">github.com/isaac-9995/24brief</a>.</p>
+  </div>
+  {% endif %}
+</main>
+<footer>
+  <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
+  <div class="pills">
+    <a class="pill" href="/privacy">Privacy Policy</a>
+    <a class="pill" href="/terms">Terms of Service</a>
+  </div>
+</footer>
+</body>
+</html>
+"""
+
+
 def _roblox_de_nick(nick):
     nombre = str(nick or "").split("|", 1)[0].strip()
     return nombre[:32]
@@ -2493,6 +2658,16 @@ def logo_png():
         mimetype="image/png",
         max_age=86400,
     )
+
+
+@app.route("/privacy")
+def privacidad():
+    return render_template_string(LEGAL, tipo="privacy", titulo="Privacy Policy")
+
+
+@app.route("/terms")
+def terminos():
+    return render_template_string(LEGAL, tipo="terms", titulo="Terms of Service")
 
 
 @app.route("/healthz")
