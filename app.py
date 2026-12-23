@@ -512,6 +512,18 @@ def _carta_proc(cartas, categoria, nombre):
     return None
 
 
+def _drive_id(link):
+    if not link or "drive.google.com" not in link:
+        return None
+    m = re.search(r"/d/([A-Za-z0-9_-]+)", link) or re.search(r"[?&]id=([A-Za-z0-9_-]+)", link)
+    return m.group(1) if m else None
+
+
+def _img_carta(link):
+    did = _drive_id(link)
+    return f"https://lh3.googleusercontent.com/d/{did}" if did else ""
+
+
 def aeronav():
     with _aero_lock:
         ahora = time.time()
@@ -1074,8 +1086,35 @@ PAGINA = """
   .cartas li a:hover { color: var(--magenta); }
   .cartas .cid { color: var(--muted); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; margin-right: 8px; }
   .cartas li.en-uso a { color: var(--magenta); font-weight: 700; }
-  .cartas .en-uso-tag { margin-left: 8px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 9.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; background: var(--magenta-fill); color: #fff; }
+  .en-uso-tag { margin-left: 8px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 9.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; background: var(--magenta-fill); color: #fff; }
   .cartas a.mas { color: var(--magenta); text-decoration: none; font-size: 13px; font-weight: 700; }
+  .cartas-grupo { margin-top: 16px; }
+  .cartas-grupo > .suave { margin-bottom: 8px; }
+  .cartas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; }
+  .carta-mini { margin: 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, box-shadow .15s; }
+  .carta-mini:hover { border-color: var(--ink); box-shadow: 3px 3px 0 var(--shadow-card); }
+  .carta-mini.activa { border-color: var(--magenta); box-shadow: inset 0 0 0 2px var(--magenta-line); }
+  .carta-mini.sugerida { border-color: var(--ink); }
+  .carta-btn { display: block; width: 100%; padding: 6px; border: 0; background: #fff; cursor: zoom-in; line-height: 0; aspect-ratio: 600 / 1003; }
+  .carta-btn img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .carta-sin { display: grid; place-items: center; aspect-ratio: 600 / 1003; background: var(--paper3); color: var(--ink); font-weight: 700; text-decoration: none; cursor: pointer; }
+  .carta-mini figcaption { padding: 7px 8px 8px; font-size: 10.5px; line-height: 1.35; color: var(--ink2); display: flex; flex-direction: column; gap: 3px; }
+  .c-id { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; color: var(--muted); }
+  .c-tit { font-weight: 700; color: var(--ink); }
+  .carta-mini .en-uso-tag, .sug-tag { align-self: flex-start; margin-left: 0; }
+  .sug-tag { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--ink); color: var(--ink); }
+  .c-aero { margin-top: 2px; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--magenta); text-decoration: none; }
+  .c-aero:hover { text-decoration: underline; }
+  .visor { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px 14px; background: rgba(6, 10, 20, .82); backdrop-filter: blur(3px); }
+  .visor.abierto { display: flex; }
+  .visor-caja { display: flex; flex-direction: column; width: min(920px, 100%); max-height: calc(100vh - 40px); background: var(--paper2); border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 6px 6px 0 rgba(0, 0, 0, .35); }
+  .visor-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1.5px solid var(--line); flex-wrap: wrap; }
+  .visor-top b { font-size: 12.5px; letter-spacing: .04em; color: var(--ink); }
+  .visor-acc { display: flex; align-items: center; gap: 10px; }
+  .visor-acc a { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--magenta); text-decoration: none; }
+  .visor-acc a:hover { text-decoration: underline; }
+  .visor-img { overflow: auto; padding: 14px; display: flex; justify-content: center; background: var(--paper3); }
+  .visor-img img { display: block; width: min(720px, 100%); height: auto; border: 1.5px solid var(--ink); background: #fff; }
   .mapa-card { position: sticky; top: 82px; }
   .mapa-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .mapa-barra h2 { margin: 0; }
@@ -1237,6 +1276,37 @@ PAGINA = """
     </div>
     {% endif %}
 
+    {% if chart_grupos %}
+    <div class="tarjeta">
+      <h2>SID &amp; STAR charts &middot; AeroNav</h2>
+      <p class="vacio">All SID charts for your departure and all STAR charts for your arrival, straight from AeroNav. Charts used by the suggested routes are marked; click one to view it.</p>
+      {% for g in chart_grupos %}
+      <div class="cartas-grupo">
+        <span class="suave">{{ g.titulo }} &middot; {{ g.codigo }} &middot; {{ g.lista|length }}</span>
+        <div class="cartas-grid">
+          {% for c in g.lista %}
+          <figure class="carta-mini{% if c.activa %} activa{% elif c.sugerida %} sugerida{% endif %}">
+            {% if c.img %}
+            <button type="button" class="carta-btn" data-grande="{{ c.grande }}" data-titulo="{{ c.id }} &middot; {{ c.titulo }}" data-aero="{{ c.url }}" aria-label="View chart {{ c.id }} {{ c.titulo }}">
+              <img src="{{ c.img }}" alt="{{ c.titulo }} chart" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+            </button>
+            {% else %}
+            <a class="carta-btn carta-sin" href="{{ c.url }}" target="_blank" rel="noopener" aria-label="Open chart {{ c.id }} {{ c.titulo }} in AeroNav">{{ c.id }}</a>
+            {% endif %}
+            <figcaption>
+              <span class="c-id">{{ c.id }}</span>
+              <span class="c-tit">{{ c.titulo }}</span>
+              {% if c.activa %}<span class="en-uso-tag">In use</span>{% elif c.sugerida %}<span class="sug-tag">Suggested</span>{% endif %}
+              <a class="c-aero" href="{{ c.url }}" target="_blank" rel="noopener">Open in AeroNav &#8599;</a>
+            </figcaption>
+          </figure>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div class="tarjeta">
       <div class="cab">
         <h2>Flight plan &middot; Simplified OFP</h2>
@@ -1348,6 +1418,19 @@ PAGINA = """
   <span>Data: <a href="https://24data.ptfs.app" target="_blank" rel="noopener">24data</a> &middot; Charts, routes and map: <a href="https://aeronav.space" target="_blank" rel="noopener">AeroNav Charts</a></span>
   <button type="button" class="pill" id="temaBtn" aria-pressed="false">Dark mode</button>
 </footer>
+
+<div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Chart viewer" aria-hidden="true">
+  <div class="visor-caja">
+    <div class="visor-top">
+      <b id="visorTit"></b>
+      <div class="visor-acc">
+        <a id="visorAero" href="#" target="_blank" rel="noopener">Open in AeroNav &#8599;</a>
+        <button type="button" class="pill" id="visorCerrar">Close</button>
+      </div>
+    </div>
+    <div class="visor-img"><img id="visorImg" alt="" referrerpolicy="no-referrer"></div>
+  </div>
+</div>
 
 <script>
 const MAPA = {{ mapa|tojson }};
@@ -1865,6 +1948,36 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
     });
   }
 
+  const visor = document.getElementById('visor');
+  const visorImg = document.getElementById('visorImg');
+  const visorTit = document.getElementById('visorTit');
+  const visorAero = document.getElementById('visorAero');
+  function cerrarVisor() {
+    if (!visor || !visor.classList.contains('abierto')) return;
+    visor.classList.remove('abierto');
+    visor.setAttribute('aria-hidden', 'true');
+    visorImg.removeAttribute('src');
+    document.body.style.overflow = '';
+  }
+  document.querySelectorAll('.carta-btn[data-grande]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!visor) return;
+      visorImg.src = btn.getAttribute('data-grande');
+      visorImg.alt = btn.getAttribute('data-titulo');
+      visorTit.textContent = btn.getAttribute('data-titulo');
+      visorAero.href = btn.getAttribute('data-aero');
+      visor.classList.add('abierto');
+      visor.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+  if (visor) {
+    visor.addEventListener('click', function (e) { if (e.target === visor) cerrarVisor(); });
+    const visorCerrar = document.getElementById('visorCerrar');
+    if (visorCerrar) visorCerrar.addEventListener('click', cerrarVisor);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarVisor(); });
+  }
+
   document.querySelectorAll('[data-copiar]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       const el = document.getElementById(btn.getAttribute('data-copiar'));
@@ -2256,6 +2369,40 @@ def inicio():
         })
     url_otras = url_vuelo(plan, semilla=plan["semilla"] + 1 if plan["semilla"] < 99 else 1, opcion=0)
 
+    chart_grupos = []
+    for codigo, categoria, titulo in (
+        (plan["origen"], "SID", "Departure SID charts"),
+        (plan["destino"], "STAR", "Arrival STAR charts"),
+    ):
+        ficha = graficos.get(codigo)
+        if not ficha:
+            continue
+        nombres = [p["name"] for p in _lista_proc(aero["proc"], aero["fixes"], codigo, categoria)]
+        activo = (plan.get("sid") if categoria == "SID" else plan.get("star")) or ""
+        sugeridos = set()
+        for r in rutas:
+            nombre = r["sid"] if categoria == "SID" else r["star"]
+            if nombre:
+                sugeridos.add(nombre.upper())
+        lista = []
+        for carta in ficha.get("charts", []):
+            if carta.get("category") != categoria:
+                continue
+            nombre = next((n for n in nombres if _carta_proc([carta], categoria, n)), "")
+            img = _img_carta(carta.get("link", ""))
+            lista.append({
+                "id": carta.get("id", ""),
+                "titulo": carta.get("title", ""),
+                "nombre": nombre,
+                "url": f"{AERONAV}/app#{codigo}/{carta.get('id', '')}",
+                "img": f"{img}=w400" if img else "",
+                "grande": f"{img}=w1400" if img else "",
+                "activa": bool(nombre) and nombre.upper() == activo.upper(),
+                "sugerida": bool(nombre) and nombre.upper() in sugeridos,
+            })
+        if lista:
+            chart_grupos.append({"codigo": codigo, "categoria": categoria, "titulo": titulo, "lista": lista})
+
     remarks = [
         f"RMK/FLIGHT RULES {plan['reglas']}",
         f"RMK/FLIGHT LEVEL {plan['nivel']}",
@@ -2322,6 +2469,7 @@ def inicio():
         comando=comando,
         opciones=opciones,
         url_otras=url_otras,
+        chart_grupos=chart_grupos,
         discord=discord,
         yo=yo,
     )
