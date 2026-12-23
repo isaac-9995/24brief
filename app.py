@@ -1582,12 +1582,11 @@ PAGINA = """
         {% if discord %}
         <div class="yo-fila">
           <span class="yo-quien">Signed in with Discord as <b>{{ discord.nombre }}</b>{% if discord.roblox %} &middot; Roblox account <b>{{ discord.roblox }}</b>{% endif %}</span>
-          <button type="button" class="pill amber" id="yoCentrar">Locate me</button>
         </div>
         <p class="yo-estado" id="yoEstado">Looking for your aircraft…</p>
         {% else %}
         <div class="yo-fila">
-          <span class="yo-quien">Sign in with Discord to label your own aircraft on the map.</span>
+          <span class="yo-quien">Sign in with Discord to label and auto-locate your own aircraft on the map.</span>
           <a class="pill amber" href="/login">Sign in with Discord</a>
         </div>
         {% endif %}
@@ -1709,6 +1708,7 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   let seleccion = null;
   let yo = String((MAPA.yo || '')).trim();
   let miCall = null;
+  let yoAuto = false;
   let planes = {};
 
   const aeropuertos = MAPA.aeropuertos || {};
@@ -2173,6 +2173,18 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
         if (!miCall && a && a.playerName && String(a.playerName).trim().toLowerCase() === buscado) miCall = call;
       });
     }
+    if (yo && miCall && flota[miCall] && flota[miCall].position) {
+      if (!yoAuto && ancho > 0 && alto > 0) {
+        const a = flota[miCall];
+        yoAuto = true;
+        vista.k = Math.max(vista.k, 0.06);
+        vista.x = ancho / 2 - a.position.x * vista.k;
+        vista.y = alto / 2 - a.position.y * vista.k;
+        seleccion = miCall;
+      }
+    } else {
+      yoAuto = false;
+    }
     const estadoYo = document.getElementById('yoEstado');
     if (estadoYo) {
       if (!yo) {
@@ -2188,20 +2200,6 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
       }
     }
     programar();
-  }
-
-  const btnCentrar = document.getElementById('yoCentrar');
-  if (btnCentrar) {
-    btnCentrar.addEventListener('click', function () {
-      if (!miCall || !flota[miCall] || !flota[miCall].position) { recalcYo(); return; }
-      const a = flota[miCall];
-      vista.k = Math.max(vista.k, 0.06);
-      vista.x = ancho / 2 - a.position.x * vista.k;
-      vista.y = alto / 2 - a.position.y * vista.k;
-      seleccion = miCall;
-      mostrarFicha();
-      programar();
-    });
   }
 
   function pintarPlanes(info) {
