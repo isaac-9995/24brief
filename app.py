@@ -1006,6 +1006,12 @@ PAGINA = """
   .dc-pill:hover { border-color: #5865f2; }
   .yo-inicial { width: 26px; height: 26px; border-radius: 6px; background: var(--magenta-fill); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
   .user-pill:hover { border-color: var(--magenta); }
+  .tema-btn { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; flex-shrink: 0; }
+  .tema-btn:hover { background: var(--surface); color: var(--magenta); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .tema-btn svg { width: 20px; height: 20px; display: block; }
+  .tema-btn .ico-luna { display: none; }
+  html[data-theme="dark"] .tema-btn .ico-sol { display: none; }
+  html[data-theme="dark"] .tema-btn .ico-luna { display: block; }
   .yo-barra { margin-top: 12px; padding: 12px 14px; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface); }
   .yo-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .yo-quien { font-size: 12.5px; color: var(--ink2); margin-right: auto; }
@@ -1149,13 +1155,13 @@ PAGINA = """
   footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 22px 32px 34px; max-width: 1560px; margin: 0 auto; color: var(--muted); font-size: 12.5px; }
   footer a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--line); font-weight: 600; }
   footer a:hover { color: var(--magenta); border-color: var(--magenta); }
-  footer .pill { padding: 6px 12px; font-size: 10.5px; }
   @media (max-width: 980px) {
     header { padding: 12px 18px; }
     .marca-txt { font-size: 21px; }
     .logo-badge { width: 34px; height: 34px; }
     .aero-pill { padding: 5px 12px 5px 5px; font-size: 11.5px; gap: 8px; }
     .aero-pill img { width: 22px; height: 22px; }
+    .tema-btn { width: 36px; height: 36px; }
     .hero { padding: 28px 18px 4px; }
     main { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 24px; }
     .tarjeta { padding: 20px; }
@@ -1189,6 +1195,10 @@ PAGINA = """
       <span>Sign in with Discord</span>
     </a>
     {% endif %}
+    <button type="button" class="tema-btn" id="temaBtn" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+      <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></svg>
+      <svg class="ico-luna" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
+    </button>
   </div>
 </header>
 
@@ -1409,7 +1419,6 @@ PAGINA = """
 <footer>
   <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
   <span>Data: <a href="https://24data.ptfs.app" target="_blank" rel="noopener">24data</a> &middot; Charts, routes and map: <a href="https://aeronav.space" target="_blank" rel="noopener">AeroNav Charts</a></span>
-  <button type="button" class="pill" id="temaBtn" aria-pressed="false">Dark mode</button>
 </footer>
 
 <div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Chart viewer" aria-hidden="true">
@@ -1436,8 +1445,9 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
     if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
     else document.documentElement.removeAttribute('data-theme');
     if (temaBtn) {
-      temaBtn.textContent = tema === 'dark' ? 'Light mode' : 'Dark mode';
       temaBtn.setAttribute('aria-pressed', tema === 'dark' ? 'true' : 'false');
+      temaBtn.setAttribute('aria-label', tema === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+      temaBtn.title = tema === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
     }
   }
   function temaGuardado() {
