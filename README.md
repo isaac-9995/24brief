@@ -8,6 +8,7 @@ Project page: https://isaac-9995.github.io/24brief/
 
 ## Features
 
+- Main page at `/` with the pilot client (briefing, map and charts) at `/app`
 - Live traffic map on AeroNav world tiles, fed by the 24data WebSocket (`wss://24data.ptfs.app/wss`) with REST fallback
 - Flight-plan matching: filed callsigns, structured boarding-pass card for each aircraft, persisted plan cache
 - SimBrief-style OFP, `REMARKS`, and Discord `/createflightplan` command with copy buttons
@@ -23,7 +24,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000
+Open http://127.0.0.1:5000 — the main page, with the pilot client at http://127.0.0.1:5000/app
 
 > Use a single process — the 24data WebSocket thread and caches live in memory, and 24data allows at most 3 simultaneous WebSocket connections.
 

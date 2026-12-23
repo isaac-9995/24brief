@@ -1144,7 +1144,7 @@ def url_vuelo(plan, **cambios):
         "opcion": plan.get("opcion", 0),
     }
     datos.update(cambios)
-    return "/?" + urlencode(datos)
+    return "/app?" + urlencode(datos)
 
 
 PAGINA = """
@@ -1440,7 +1440,7 @@ PAGINA = """
 
 <main>
   <div class="col">
-    <form class="tarjeta" method="get" action="/">
+    <form class="tarjeta" method="get" action="/app">
       <h2>New flight</h2>
       <input type="hidden" name="semilla" value="{{ datos.semilla or '' }}">
       <input type="hidden" name="opcion" value="{{ datos.opcion if datos.opcion is defined else '' }}">
@@ -2592,6 +2592,294 @@ LEGAL = """
 """
 
 
+INICIO = """
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24Brief &middot; Flight dispatch for ATC24</title>
+<meta name="description" content="24Brief is the flight dispatch hub for the ATC24 community on PTFS: live traffic, filed flight plans, AeroNav charts and automatic route generation in one pilot client.">
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4eddc;
+    --paper2: #fbf7ec;
+    --paper3: #e9dfc6;
+    --ink: #15213b;
+    --ink2: #3c4a68;
+    --muted: #6d6654;
+    --line: #cdbf9f;
+    --magenta: #c2185b;
+    --magenta-h: #e11d6c;
+    --magenta-fill: #c2185b;
+    --magenta-fill-h: #e11d6c;
+    --surface: #fffdf6;
+    --header-bg: rgba(244, 237, 220, .9);
+    --grid: rgba(21, 33, 59, .05);
+    --shadow-card: rgba(21, 33, 59, .12);
+    --shadow-soft: rgba(21, 33, 59, .16);
+    --magenta-soft: rgba(194, 24, 91, .07);
+    --amber: #ffc93c;
+    --cyan: #38bdf8;
+  }
+  html[data-theme="dark"] {
+    --paper: #0c1322;
+    --paper2: #121b30;
+    --paper3: #1d2a45;
+    --ink: #efe8d5;
+    --ink2: #c2c9dc;
+    --muted: #8e97ae;
+    --line: #2d3b58;
+    --magenta: #f0468a;
+    --magenta-h: #ff5c9c;
+    --magenta-fill: #d92678;
+    --magenta-fill-h: #ec4a90;
+    --surface: #0f1729;
+    --header-bg: rgba(12, 19, 34, .88);
+    --grid: rgba(239, 232, 214, .045);
+    --shadow-card: rgba(0, 0, 0, .45);
+    --shadow-soft: rgba(0, 0, 0, .5);
+    --magenta-soft: rgba(240, 70, 138, .14);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 30px 30px; color: var(--ink); font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .2s, color .2s; }
+  a { color: var(--ink); }
+  header { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 13px 32px; background: var(--header-bg); backdrop-filter: blur(12px); border-bottom: 2px solid var(--ink); }
+  .marca { display: flex; align-items: center; gap: 11px; text-decoration: none; }
+  .logo-badge { width: 42px; height: 42px; border-radius: 10px; display: block; background: #fbf7ec; box-shadow: 3px 3px 0 var(--magenta); flex-shrink: 0; }
+  .marca-txt { font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
+  .marca-txt i { font-style: normal; color: var(--magenta); }
+  .marca-txt small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+  .header-der { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none; transition: background .15s, color .15s, transform .15s, box-shadow .12s; white-space: nowrap; box-shadow: 2px 2px 0 var(--shadow-soft); }
+  .pill:hover { background: var(--ink); color: var(--paper); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .pill.amber { background: var(--magenta-fill); color: #fff; }
+  .pill.amber:hover { background: var(--magenta-fill-h); color: #fff; }
+  .aero-pill { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 7px; border-radius: 10px; background: var(--paper2); border: 1.5px solid var(--ink); color: var(--ink2); text-decoration: none; font-size: 12.5px; font-weight: 600; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; }
+  .aero-pill b { color: var(--ink); font-weight: 700; }
+  .aero-pill:hover { background: var(--surface); color: var(--ink); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .dc-pill svg { width: 20px; height: 20px; color: #5865f2; flex-shrink: 0; }
+  .dc-pill:hover { border-color: #5865f2; }
+  .yo-inicial { width: 26px; height: 26px; border-radius: 6px; background: var(--magenta-fill); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
+  .user-pill:hover { border-color: var(--magenta); }
+  .tema-btn { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; flex-shrink: 0; }
+  .tema-btn:hover { background: var(--surface); color: var(--magenta); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .tema-btn svg { width: 20px; height: 20px; display: block; }
+  .tema-btn .ico-luna { display: none; }
+  html[data-theme="dark"] .tema-btn .ico-sol { display: none; }
+  html[data-theme="dark"] .tema-btn .ico-luna { display: block; }
+  .hero { max-width: 1160px; margin: 0 auto; padding: 64px 32px 28px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 6px; border: 1.5px solid var(--magenta); background: var(--magenta-soft); color: var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  .hero h1 { margin: 18px 0 14px; font-size: clamp(38px, 5vw, 68px); line-height: 1.0; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
+  .hero h1 em { font-style: normal; color: var(--magenta); }
+  .hero p { margin: 0; color: var(--ink2); font-size: 16.5px; line-height: 1.6; max-width: 560px; }
+  .acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+  .acciones .pill { padding: 12px 18px; font-size: 12px; box-shadow: 4px 4px 0 var(--ink); border-width: 2px; }
+  .acciones .pill:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+  .nota { margin-top: 14px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+  .panel { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 6px 6px 0 var(--shadow-card); background: #3b5a7e; color: #f7f3e8; }
+  .panel-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #101c33; border-bottom: 1px solid rgba(255, 255, 255, .12); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #9fb0c8; }
+  .panel-top b { color: var(--amber); font-weight: 600; }
+  .mapa { position: relative; height: 210px; background: radial-gradient(circle at 30% 35%, #4a6f97 0, #3b5a7e 55%, #2f4a69 100%); overflow: hidden; }
+  .mapa::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px); background-size: 26px 26px; }
+  .avion { position: absolute; display: flex; align-items: center; gap: 6px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 600; white-space: nowrap; }
+  .avion i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .avion.a1 { left: 18%; top: 26%; color: #fff; }
+  .avion.a1 i { background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .25); }
+  .avion.a2 { left: 52%; top: 48%; color: var(--amber); }
+  .avion.a2 i { background: var(--amber); box-shadow: 0 0 0 3px rgba(255, 201, 60, .25); }
+  .avion.a3 { left: 30%; top: 72%; color: var(--cyan); }
+  .avion.a3 i { background: var(--cyan); box-shadow: 0 0 0 3px rgba(56, 189, 248, .25); }
+  .fplan { margin: 12px; padding: 11px 12px; border-radius: 13px; background: linear-gradient(180deg, rgba(56, 189, 248, .13), rgba(56, 189, 248, .03)); border: 1px solid rgba(56, 189, 248, .34); }
+  .fplan-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 9px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+  .fplan-tag { color: var(--cyan); }
+  .fplan-pilot { color: #a8adbd; font-weight: 600; letter-spacing: .04em; }
+  .fplan-cs { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 17px; font-weight: 600; color: #f7f3e8; }
+  .fplan-ruta { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .fplan-ap { flex: 1; padding: 5px 9px; border-radius: 9px; background: rgba(10, 10, 10, .6); border: 1px solid rgba(255, 255, 255, .08); }
+  .fplan-ap small { display: block; font-size: 8px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #a8adbd; }
+  .fplan-ap b { display: block; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 15px; font-weight: 600; color: var(--amber); }
+  .fplan-flecha { color: var(--cyan); font-size: 14px; }
+  .chips { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+  .chips span { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--cyan); color: #0a0a0a; }
+  .chips span.soft { background: rgba(56, 189, 248, .14); color: #bae6fd; border: 1px solid rgba(56, 189, 248, .32); }
+  section { max-width: 1160px; margin: 0 auto; padding: 44px 32px 8px; }
+  .kicker { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--magenta); }
+  h2 { margin: 8px 0 22px; font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .tarjeta { background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 20px 22px; box-shadow: 5px 5px 0 var(--shadow-card); }
+  .tarjeta .num { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--magenta); }
+  .tarjeta h3 { margin: 8px 0 6px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+  .tarjeta p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
+  .tarjeta p em { font-style: normal; color: var(--magenta); font-weight: 700; }
+  .tarjeta code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; background: var(--paper3); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+  .cta-final { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 26px; padding: 22px 24px; background: var(--paper2); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 5px 5px 0 var(--shadow-card); }
+  .cta-final h3 { margin: 0 0 4px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+  .cta-final p { margin: 0; color: var(--ink2); font-size: 14px; }
+  .cta-final .pill { padding: 12px 18px; font-size: 12px; border-width: 2px; box-shadow: 4px 4px 0 var(--ink); }
+  .cta-final .pill:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+  footer { max-width: 1160px; margin: 40px auto 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 22px 32px 34px; border-top: 2px solid var(--ink); color: var(--muted); font-size: 12.5px; }
+  footer a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--line); font-weight: 600; }
+  footer a:hover { color: var(--magenta); border-color: var(--magenta); }
+  .footer-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .footer-links .pill { padding: 6px 12px; font-size: 10.5px; }
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); padding: 44px 20px 20px; }
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    section { padding: 36px 20px 8px; }
+    header { padding: 13px 20px; }
+    .logo-badge { width: 36px; height: 36px; }
+    .marca-txt { font-size: 21px; }
+    .tema-btn { width: 36px; height: 36px; }
+    footer { padding: 20px; }
+  }
+</style>
+<script>try { if (localStorage.getItem('24brief-tema') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { }</script>
+</head>
+<body>
+<header>
+  <a class="marca" href="/">
+    <img class="logo-badge" src="/logo.png" alt="24Brief logo">
+    <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
+  </a>
+  <div class="header-der">
+    {% if discord %}
+    <a class="aero-pill user-pill" href="/logout" title="Sign out">
+      <span class="yo-inicial">{{ discord.nombre[:1]|upper }}</span>
+      <span>Signed in as <b>{{ discord.nombre }}</b> &middot; Sign out</span>
+    </a>
+    {% else %}
+    <a class="aero-pill dc-pill" href="/login" title="Sign in with Discord">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+      <span>Sign in with Discord</span>
+    </a>
+    {% endif %}
+    <a class="pill amber" href="/app">Pilot Client &#8594;</a>
+    <button type="button" class="tema-btn" id="temaBtn" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+      <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></svg>
+      <svg class="ico-luna" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="hero">
+  <div>
+    <span class="eyebrow">ATC24 &middot; PTFS &middot; Flight Dispatch</span>
+    <h1>Flight dispatch,<br><em>briefed in seconds.</em></h1>
+    <p>24Brief is the briefing and dispatch hub for the ATC24 community on PTFS: automatic routes, AeroNav charts, a SimBrief-style OFP and live traffic from 24data, all inside the pilot client.</p>
+    <div class="acciones">
+      <a class="pill amber" href="/app">Open Pilot Client &#8594;</a>
+      {% if not discord %}<a class="pill" href="/login">Sign in with Discord</a>{% endif %}
+      <a class="pill" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <p class="nota">Live traffic from the 24data WebSocket &middot; Charts from the AeroNav Google Drive</p>
+  </div>
+  <div class="panel" aria-hidden="true">
+    <div class="panel-top"><span>Live traffic</span><b>39 aircraft</b></div>
+    <div class="mapa">
+      <span class="avion a1"><i></i>QFA11 &middot; FP</span>
+      <span class="avion a2"><i></i>Singapore 7477 &middot; FP</span>
+      <span class="avion a3"><i></i>Striker-7132 &middot; YOU</span>
+    </div>
+    <div class="fplan">
+      <div class="fplan-top"><span class="fplan-tag">&#9679; Flight plan</span><span class="fplan-pilot">maazinplayz1234 &middot; 2 min ago</span></div>
+      <div class="fplan-cs">UAE769W</div>
+      <div class="fplan-ruta">
+        <div class="fplan-ap"><small>Departure</small><b>IPPH</b></div>
+        <span class="fplan-flecha">&#9992;</span>
+        <div class="fplan-ap"><small>Arrival</small><b>IKFL</b></div>
+      </div>
+      <div class="chips"><span>IFR</span><span class="soft">A320</span><span class="soft">FL110</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <span class="kicker">Inside the pilot client</span>
+  <h2>Everything for a quick, clean brief.</h2>
+  <div class="grid">
+    <div class="tarjeta">
+      <span class="num">01 / LIVE MAP</span>
+      <h3>Live traffic</h3>
+      <p>Every aircraft on the AeroNav world tiles, fed by the 24data WebSocket with REST fallback. Click any plane to inspect it, drag to pan, scroll to zoom.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">02 / FLIGHT PLANS</span>
+      <h3>Filed flight plans</h3>
+      <p>Plans filed in-game are matched to live aircraft and shown as a boarding-pass card with the filed callsign, route, aircraft and level.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">03 / BRIEFING</span>
+      <h3>SimBrief-style OFP</h3>
+      <p>An OFP with remarks, a Discord <code>/createflightplan</code> command and one-click copy buttons for both.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">04 / ROUTING</span>
+      <h3>Automatic routes</h3>
+      <p>Randomized Dijkstra over the AeroNav fixes network, with up to five SID/STAR-labelled route options and a reshuffle button.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">05 / CHARTS</span>
+      <h3>Charts, ATIS &amp; controllers</h3>
+      <p>Charts from the AeroNav Charts Google Drive grouped by category for each airport, plus online controllers and live ATIS from 24data.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">06 / IDENTITY</span>
+      <h3>Discord login for ATC24</h3>
+      <p>Sign in with Discord, restricted to ATC24 server members. Your Roblox username is read from your nickname and your aircraft gets a <em>YOU</em> ring on the map.</p>
+    </div>
+  </div>
+  <div class="cta-final">
+    <div>
+      <h3>Ready for your next flight?</h3>
+      <p>Nothing to install and no account needed. Discord sign-in is optional and limited to ATC24 members.</p>
+    </div>
+    <a class="pill amber" href="/app">Open Pilot Client &#8594;</a>
+  </div>
+</section>
+
+<footer>
+  <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
+  <span>Data: <a href="https://24data.ptfs.app" target="_blank" rel="noopener">24data</a> &middot; Charts: <a href="{{ drive_url }}" target="_blank" rel="noopener">AeroNav Charts Google Drive</a> &middot; Routes and map: <a href="https://aeronav.space" target="_blank" rel="noopener">AeroNav Charts</a></span>
+  <span class="footer-links">
+    <a class="pill" href="/privacy">Privacy Policy</a>
+    <a class="pill" href="/terms">Terms of Service</a>
+  </span>
+</footer>
+
+<script>
+(function () {
+  var temaBtn = document.getElementById('temaBtn');
+  function aplicarTema(tema) {
+    if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    if (temaBtn) {
+      temaBtn.setAttribute('aria-pressed', tema === 'dark' ? 'true' : 'false');
+      temaBtn.setAttribute('aria-label', tema === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+      temaBtn.title = tema === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    }
+  }
+  function temaGuardado() {
+    try { return localStorage.getItem('24brief-tema') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+  }
+  aplicarTema(temaGuardado());
+  if (temaBtn) temaBtn.addEventListener('click', function () {
+    var nuevo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('24brief-tema', nuevo); } catch (e) { }
+    aplicarTema(nuevo);
+  });
+})();
+</script>
+</body>
+</html>
+"""
+
+
 def _roblox_de_nick(nick):
     nombre = str(nick or "").split("|", 1)[0].strip()
     return nombre[:32]
@@ -2667,7 +2955,7 @@ def callback():
         "avatar": str(usuario.get("avatar") or ""),
         "roblox": _roblox_de_nick(miembro.get("nick") if isinstance(miembro, dict) else ""),
     }
-    return redirect("/")
+    return redirect("/app")
 
 
 @app.route("/logout")
@@ -2677,6 +2965,12 @@ def logout():
 
 
 @app.route("/")
+def portada():
+    discord = session.get("discord") if isinstance(session.get("discord"), dict) else None
+    return render_template_string(INICIO, discord=discord, drive_url=DRIVE_URL)
+
+
+@app.route("/app")
 def inicio():
     _ws24_asegurar()
     plan = {}
