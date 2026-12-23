@@ -1232,6 +1232,57 @@ PAGINA = """
   .dc-pill:hover { border-color: #5865f2; }
   .yo-inicial { width: 26px; height: 26px; border-radius: 6px; background: var(--magenta-fill); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
   .user-pill:hover { border-color: var(--magenta); }
+  .cuenta-mn { position: relative; }
+  .avatar-btn { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--paper3); overflow: hidden; cursor: pointer; display: grid; place-items: center; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s; flex-shrink: 0; }
+  .avatar-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .avatar-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar-fb { font-size: 16px; font-weight: 800; color: var(--ink); }
+  .cuenta-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; min-width: 212px; padding: 6px; border-radius: 12px; background: #141414; border: 1px solid #2a2a2a; box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
+  .cuenta-op { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: #e8e8e8; font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; text-align: left; white-space: nowrap; }
+  .cuenta-op svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .cuenta-op:hover { background: #262626; color: #fff; }
+  .cuenta-op.salir { color: #f87171; }
+  .cuenta-op.salir:hover { background: rgba(248, 113, 113, .12); color: #fca5a5; }
+  .cuenta-fondo { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, .62); backdrop-filter: blur(3px); }
+  .cuenta-modal { display: flex; width: min(920px, 100%); min-height: 520px; max-height: 90vh; border-radius: 16px; overflow: hidden; background: #141414; color: #f0f0f0; border: 1px solid #262626; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+  .cuenta-lado { width: 236px; flex-shrink: 0; padding: 28px 20px; background: #171717; border-right: 1px solid #232323; display: flex; flex-direction: column; }
+  .cuenta-lado h3 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; color: #fff; }
+  .cuenta-lado p { margin: 6px 0 26px; font-size: 12.5px; color: #9a9a9a; line-height: 1.45; }
+  .cuenta-tab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; margin-bottom: 4px; border: 0; border-radius: 8px; background: transparent; color: #b9b9b9; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
+  .cuenta-tab svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .cuenta-tab:hover { background: #202020; color: #fff; }
+  .cuenta-tab.activo { color: #ffc93c; }
+  .cuenta-panel { position: relative; flex: 1; min-width: 0; padding: 30px 40px 36px; overflow-y: auto; }
+  .cuenta-panel h4 { margin: 0 0 30px; font-size: 21px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+  .cuenta-x { position: absolute; top: 16px; right: 18px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #bbb; font-size: 24px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+  .cuenta-x:hover { background: #232323; color: #fff; }
+  .cuenta-fila { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 0; min-height: 52px; }
+  .cuenta-k { font-size: 14px; font-weight: 700; color: #f2f2f2; }
+  .cuenta-v { font-size: 14px; color: #d6d6d6; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+  .cuenta-v.perfil-v { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+  .perfil-v img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; background: #2a2a2a; flex-shrink: 0; display: block; }
+  .perfil-v b { font-size: 14.5px; font-weight: 700; color: #fff; }
+  .cuenta-accion { justify-self: end; font-size: 13.5px; font-weight: 700; color: #ffc93c; text-decoration: none; white-space: nowrap; }
+  .cuenta-accion:hover { text-decoration: underline; }
+  .cuenta-nota { justify-self: end; font-size: 11.5px; color: #8a8a8a; text-align: right; max-width: 190px; }
+  .cuenta-vacio { font-style: normal; color: #8a8a8a; }
+  .cuenta-v .disc-ico { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; margin-right: 6px; color: #5865f2; }
+  .dev-linea { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #a3a3a3; }
+  .dev-linea + .dev-linea { margin-top: 3px; }
+  .dev-punto { width: 22px; height: 15px; border-radius: 3px; background: #1f1f1f; border: 1px solid #3a3a3a; display: inline-block; flex-shrink: 0; }
+  .dev-so { font-size: 14px; font-weight: 700; color: #fff; }
+  .dev-badge { font-style: normal; font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 5px; background: #ffc93c; color: #141414; }
+  .cuenta-peligro { color: #f87171; font-weight: 600; text-decoration: none; }
+  .cuenta-peligro:hover { text-decoration: underline; }
+  .cuenta-pop[hidden], .cuenta-fondo[hidden], .cuenta-vista[hidden] { display: none; }
+  @media (max-width: 680px) {
+    .cuenta-modal { flex-direction: column; min-height: 0; }
+    .cuenta-lado { width: 100%; padding: 18px 20px 12px; border-right: 0; border-bottom: 1px solid #232323; }
+    .cuenta-lado p { margin-bottom: 12px; }
+    .cuenta-panel { padding: 22px 20px 26px; }
+    .cuenta-fila { grid-template-columns: 108px minmax(0, 1fr); }
+    .cuenta-accion, .cuenta-nota { grid-column: 2; justify-self: start; text-align: left; }
+  }
   .tema-btn { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; flex-shrink: 0; }
   .tema-btn:hover { background: var(--surface); color: var(--magenta); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
   .tema-btn svg { width: 20px; height: 20px; display: block; }
@@ -1415,10 +1466,22 @@ PAGINA = """
       <span>Powered by <b>AeroNav Charts</b></span>
     </a>
     {% if discord %}
-    <a class="aero-pill user-pill" href="/logout" title="Sign out">
-      <span class="yo-inicial">{{ discord.nombre[0]|upper }}</span>
-      <span>Signed in as <b>{{ discord.nombre }}</b> &middot; Sign out</span>
-    </a>
+    <div class="cuenta-mn" id="cuentaMn">
+      <button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="true" aria-expanded="false" aria-controls="cuentaPop" title="Account">
+        <img src="{{ avatar }}" alt="{{ discord.nombre }}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
+        <span class="avatar-fb" style="display:none">{{ discord.nombre[:1]|upper }}</span>
+      </button>
+      <div class="cuenta-pop" id="cuentaPop" role="menu" hidden>
+        <button type="button" class="cuenta-op" role="menuitem" id="opGestionar">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+          Manage Account
+        </button>
+        <a class="cuenta-op salir" role="menuitem" href="/logout">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          Sign Out
+        </a>
+      </div>
+    </div>
     {% else %}
     <a class="aero-pill dc-pill" href="/login" title="Sign in with Discord">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
@@ -2298,6 +2361,123 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   setInterval(cargarFlota, 3000);
 })();
 </script>
+{% if discord %}
+<div class="cuenta-fondo" id="cuentaFondo" hidden>
+  <div class="cuenta-modal" role="dialog" aria-modal="true" aria-labelledby="cuentaTitulo">
+    <aside class="cuenta-lado">
+      <h3 id="cuentaTitulo">Account</h3>
+      <p>Manage your account info.</p>
+      <button type="button" class="cuenta-tab activo" data-tab="perfil">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+        Profile
+      </button>
+      <button type="button" class="cuenta-tab" data-tab="seguridad">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        Security
+      </button>
+    </aside>
+    <section class="cuenta-panel">
+      <button type="button" class="cuenta-x" id="cuentaCerrar" aria-label="Close">&times;</button>
+      <div class="cuenta-vista" id="vistaPerfil">
+        <h4>Profile details</h4>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Profile</span>
+          <span class="cuenta-v perfil-v">
+            <img src="{{ avatar }}" alt="" referrerpolicy="no-referrer">
+            <b>{{ discord.nombre }}</b>
+          </span>
+          <a class="cuenta-accion" href="https://discord.com/users/{{ discord.id }}" target="_blank" rel="noopener">Open in Discord &#8599;</a>
+        </div>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Username</span>
+          <span class="cuenta-v">{{ discord.username }}</span>
+        </div>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Roblox username</span>
+          <span class="cuenta-v">{% if discord.roblox %}{{ discord.roblox }}{% else %}<i class="cuenta-vacio">Not set</i>{% endif %}</span>
+          <span class="cuenta-nota">Read from your ATC24 server nickname</span>
+        </div>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Connected accounts</span>
+          <span class="cuenta-v"><svg class="disc-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>Discord &bull; {{ discord.username }}</span>
+        </div>
+      </div>
+      <div class="cuenta-vista" id="vistaSeguridad" hidden>
+        <h4>Security</h4>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Sign-in</span>
+          <span class="cuenta-v">Discord OAuth &middot; ATC24 server members only</span>
+        </div>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Active devices</span>
+          <span class="cuenta-v">
+            <span class="dev-linea"><span class="dev-punto"></span><span class="dev-so" id="devSo">This device</span><em class="dev-badge">This device</em></span>
+            <span class="dev-linea" id="devNav">&mdash;</span>
+            <span class="dev-linea" id="devHora">&mdash;</span>
+          </span>
+        </div>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Session</span>
+          <span class="cuenta-v">Signed session cookie, cleared when you sign out</span>
+        </div>
+        <div class="cuenta-fila">
+          <span class="cuenta-k">Sign out</span>
+          <span class="cuenta-v"><a class="cuenta-peligro" href="/logout">Sign out of this browser</a></span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+(function () {
+  var mn = document.getElementById('cuentaMn');
+  if (!mn) return;
+  var btn = document.getElementById('avatarBtn');
+  var pop = document.getElementById('cuentaPop');
+  var fondo = document.getElementById('cuentaFondo');
+  var tabs = document.querySelectorAll('.cuenta-tab');
+  var vistas = { perfil: document.getElementById('vistaPerfil'), seguridad: document.getElementById('vistaSeguridad') };
+  function cerrarPop() { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  function abrirPop() { pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+  function mostrarTab(nombre) {
+    tabs.forEach(function (t) { t.classList.toggle('activo', t.getAttribute('data-tab') === nombre); });
+    Object.keys(vistas).forEach(function (k) { if (vistas[k]) vistas[k].hidden = k !== nombre; });
+  }
+  function cerrarModal() { if (fondo) fondo.hidden = true; }
+  function llenarDispositivo() {
+    var nav = navigator.userAgent || '';
+    var so = 'This device';
+    if (/Windows/i.test(nav)) so = 'Windows';
+    else if (/Mac OS X|Macintosh/i.test(nav)) so = 'macOS';
+    else if (/Android/i.test(nav)) so = 'Android';
+    else if (/iPhone|iPad|iPod/i.test(nav)) so = 'iOS';
+    else if (/Linux/i.test(nav)) so = 'Linux';
+    var m;
+    var navegador = 'Browser';
+    if ((m = nav.match(/Edg[/]([0-9.]+)/))) navegador = 'Edge ' + m[1];
+    else if ((m = nav.match(/OPR[/]([0-9.]+)/))) navegador = 'Opera ' + m[1];
+    else if ((m = nav.match(/Firefox[/]([0-9.]+)/))) navegador = 'Firefox ' + m[1];
+    else if ((m = nav.match(/Chrome[/]([0-9.]+)/))) navegador = 'Chrome ' + m[1];
+    else if ((m = nav.match(/Version[/]([0-9.]+).*Safari/))) navegador = 'Safari ' + m[1];
+    var elSo = document.getElementById('devSo');
+    var elNav = document.getElementById('devNav');
+    var elHora = document.getElementById('devHora');
+    if (elSo) elSo.textContent = so;
+    if (elNav) elNav.textContent = navegador;
+    if (elHora) elHora.textContent = 'Today at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); if (pop.hidden) abrirPop(); else cerrarPop(); });
+  document.addEventListener('click', function (e) { if (!mn.contains(e.target)) cerrarPop(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cerrarPop(); cerrarModal(); } });
+  tabs.forEach(function (t) { t.addEventListener('click', function () { mostrarTab(t.getAttribute('data-tab')); }); });
+  var op = document.getElementById('opGestionar');
+  if (op) op.addEventListener('click', function () { cerrarPop(); if (fondo) { mostrarTab('perfil'); llenarDispositivo(); fondo.hidden = false; } });
+  var x = document.getElementById('cuentaCerrar');
+  if (x) x.addEventListener('click', cerrarModal);
+  if (fondo) fondo.addEventListener('click', function (e) { if (e.target === fondo) cerrarModal(); });
+})();
+</script>
+{% endif %}
 </body>
 </html>
 """
@@ -2925,6 +3105,18 @@ def _roblox_de_nick(nick):
     return nombre[:32]
 
 
+def _avatar_discord(discord):
+    did = str((discord or {}).get("id") or "")
+    avatar = str((discord or {}).get("avatar") or "")
+    if did and avatar:
+        return f"https://cdn.discordapp.com/avatars/{did}/{avatar}.png?size=128"
+    try:
+        indice = (int(did) >> 22) % 6
+    except ValueError:
+        indice = 0
+    return f"https://cdn.discordapp.com/embed/avatars/{indice}.png"
+
+
 def _sesion_discord():
     datos = session.get("discord")
     return datos if isinstance(datos, dict) else None
@@ -3056,7 +3248,7 @@ def inicio():
     mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE, "fixos": fixos}
     campos = ("callsign", "avion", "origen", "destino", "nivel")
     if not all(plan.get(c) for c in campos):
-        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, yo=yo, drive_url=DRIVE_URL)
+        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL)
 
     plan["reglas"] = "VFR" if plan.get("reglas") == "VFR" else "IFR"
     digitos = re.sub(r"\D", "", plan["nivel"])
@@ -3292,6 +3484,7 @@ def inicio():
         url_otras=url_otras,
         route_charts=route_charts,
         discord=discord,
+        avatar=_avatar_discord(discord),
         yo=yo,
         drive_url=DRIVE_URL,
     )
