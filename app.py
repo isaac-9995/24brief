@@ -2660,9 +2660,9 @@ INICIO = """
   .pill.amber:hover { background: var(--magenta-fill-h); color: #fff; }
   .aero-pill { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 7px; border-radius: 10px; background: var(--paper2); border: 1.5px solid var(--ink); color: var(--ink2); text-decoration: none; font-size: 12.5px; font-weight: 600; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; }
   .aero-pill b { color: var(--ink); font-weight: 700; }
-  .aero-pill img { width: 26px; height: 26px; object-fit: contain; border-radius: 6px; background: #fff; display: block; border: 1px solid var(--line); }
   .aero-pill:hover { background: var(--surface); color: var(--ink); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
-  .nota-aero { margin-top: 16px; width: fit-content; }
+  .powered-txt { font-size: 12.5px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+  .powered-txt b { color: var(--ink); font-weight: 700; }
   .dc-pill svg { width: 20px; height: 20px; color: #5865f2; flex-shrink: 0; }
   .dc-pill:hover { border-color: #5865f2; }
   .yo-inicial { width: 26px; height: 26px; border-radius: 6px; background: var(--magenta-fill); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
@@ -2681,7 +2681,6 @@ INICIO = """
   .acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
   .acciones .pill { padding: 12px 18px; font-size: 12px; box-shadow: 4px 4px 0 var(--ink); border-width: 2px; }
   .acciones .pill:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
-  .nota { margin-top: 14px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
   .panel { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 6px 6px 0 var(--shadow-card); background: #3b5a7e; color: #f7f3e8; }
   .panel-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #101c33; border-bottom: 1px solid rgba(255, 255, 255, .12); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #9fb0c8; }
   .panel-top b { color: var(--amber); font-weight: 600; }
@@ -2748,6 +2747,7 @@ INICIO = """
     <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
   </a>
   <div class="header-der">
+    <span class="powered-txt">Powered by <b>AeroNav Charts</b></span>
     {% if discord %}
     <a class="aero-pill user-pill" href="/logout" title="Sign out">
       <span class="yo-inicial">{{ discord.nombre[:1]|upper }}</span>
@@ -2777,10 +2777,6 @@ INICIO = """
       {% if not discord %}<a class="pill" href="/login">Sign in with Discord</a>{% endif %}
       <a class="pill" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
     </div>
-    <a class="aero-pill nota-aero" href="https://aeronav.space" target="_blank" rel="noopener">
-      <img src="https://aeronav.space/assets/logo-mark.webp" alt="AeroNav">
-      <span>Powered by <b>AeroNav Charts</b></span>
-    </a>
   </div>
   <div class="panel" aria-hidden="true">
     <div class="panel-top"><span>Live traffic</span><b>39 aircraft</b></div>
