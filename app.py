@@ -2500,147 +2500,266 @@ LOGIN = """
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --paper: #f4eddc;
+    --paper2: #fbf7ec;
+    --paper3: #e9dfc6;
+    --ink: #15213b;
+    --ink2: #3c4a68;
+    --muted: #6d6654;
+    --line: #cdbf9f;
+    --magenta: #c2185b;
+    --magenta-h: #e11d6c;
+    --magenta-fill: #c2185b;
+    --magenta-fill-h: #e11d6c;
+    --magenta-soft: rgba(194, 24, 91, .07);
+    --magenta-line: rgba(194, 24, 91, .55);
+    --surface: #fffdf6;
+    --grid: rgba(21, 33, 59, .05);
+    --shadow-card: rgba(21, 33, 59, .12);
+    --shadow-soft: rgba(21, 33, 59, .16);
+    --danger: #b91c1c;
+  }
+  html[data-theme="dark"] {
+    --paper: #0c1322;
+    --paper2: #121b30;
+    --paper3: #1d2a45;
+    --ink: #efe8d5;
+    --ink2: #c2c9dc;
+    --muted: #8e97ae;
+    --line: #2d3b58;
+    --magenta: #f0468a;
+    --magenta-h: #ff5c9c;
+    --magenta-fill: #d92678;
+    --magenta-fill-h: #ec4a90;
+    --magenta-soft: rgba(240, 70, 138, .14);
+    --magenta-line: rgba(240, 70, 138, .6);
+    --surface: #0f1729;
+    --grid: rgba(239, 232, 214, .045);
+    --shadow-card: rgba(0, 0, 0, .45);
+    --shadow-soft: rgba(0, 0, 0, .5);
+    --danger: #f87171;
+  }
   * { box-sizing: border-box; }
-  html, body { min-height: 100%; }
-  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 56px 20px 46px; background: #0b0f17; color: #f4f4f5; font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
-  body::before { content: ""; position: fixed; inset: -22px; z-index: -2; background: #0b0f17 url("/login-bg.webp") center 60% / cover no-repeat; filter: blur(2px) brightness(.72) saturate(.95); transform: scale(1.02); }
-  body::after { content: ""; position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 42%, rgba(7, 10, 16, .1) 0%, rgba(7, 10, 16, .5) 58%, rgba(7, 10, 16, .86) 100%); }
-  .volver { position: fixed; top: 20px; left: 24px; z-index: 2; color: rgba(255, 255, 255, .6); text-decoration: none; font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; transition: color .15s; }
-  .volver:hover { color: #fff; }
-  .gate { width: 100%; max-width: 540px; display: flex; flex-direction: column; align-items: center; text-align: center; }
-  .gate-logo { width: 104px; height: 104px; border-radius: 25px; display: block; background: #fbf7ec; box-shadow: 0 20px 48px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .1); }
-  .gate-title { margin: 24px 0 28px; font-size: clamp(46px, 7.4vw, 76px); font-weight: 900; letter-spacing: -.045em; line-height: .95; color: #fff; text-shadow: 0 4px 30px rgba(0, 0, 0, .55); }
-  .gate-title em { font-style: normal; color: #ff3d8b; }
-  .gate-form { width: 100%; display: flex; flex-direction: column; align-items: center; }
-  .terms { width: 100%; display: flex; align-items: flex-start; gap: 14px; text-align: left; margin: 0 0 18px; padding: 16px 18px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(13, 16, 23, .58); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 14px 38px rgba(0, 0, 0, .38); color: #eceef2; font-size: 15px; font-weight: 500; line-height: 1.55; cursor: pointer; user-select: none; }
-  .terms input { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin: 2px 0 0; flex-shrink: 0; border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 5px; background: rgba(255, 255, 255, .07); cursor: pointer; display: grid; place-items: center; transition: background .15s, border-color .15s; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 30px 30px; color: var(--ink); font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .2s, color .2s; }
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 26px; }
+  .volver { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; transition: color .15s; }
+  .volver:hover { color: var(--magenta); }
+  .tema-btn { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; flex-shrink: 0; }
+  .tema-btn:hover { background: var(--surface); color: var(--magenta); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .tema-btn svg { width: 19px; height: 19px; display: block; }
+  .tema-btn .ico-luna { display: none; }
+  html[data-theme="dark"] .tema-btn .ico-sol { display: none; }
+  html[data-theme="dark"] .tema-btn .ico-luna { display: block; }
+  .escena { flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px 24px 46px; }
+  .boleto { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); width: min(1000px, 100%); border: 2px solid var(--ink); border-radius: 20px; background: var(--paper2); box-shadow: 8px 8px 0 var(--shadow-card); }
+  .talon { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 34px; min-height: 540px; padding: 32px 34px 28px; border-radius: 18px 0 0 18px; color: #f7f3e8; background: linear-gradient(180deg, rgba(8, 12, 22, .5) 0%, rgba(8, 12, 22, .72) 55%, rgba(8, 12, 22, .92) 100%), #15213b url("/login-bg.webp") center 62% / cover no-repeat; }
+  .talon-top { display: flex; align-items: center; gap: 11px; }
+  .talon-top img { width: 44px; height: 44px; border-radius: 11px; display: block; background: #fbf7ec; box-shadow: 3px 3px 0 #e11d6c; flex-shrink: 0; }
+  .talon-marca { font-size: 25px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: #fff; }
+  .talon-marca i { font-style: normal; color: #ff5c9c; }
+  .talon-marca small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: rgba(255, 255, 255, .62); margin-top: 4px; }
+  .talon-medio { display: flex; flex-direction: column; align-items: flex-start; }
+  .tk-eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 6px; border: 1.5px solid #ffc93c; background: rgba(255, 201, 60, .12); color: #ffc93c; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  .talon h1 { margin: 16px 0 12px; font-size: clamp(34px, 4.2vw, 52px); font-weight: 800; letter-spacing: -.04em; line-height: 1.0; color: #fff; text-shadow: 0 4px 26px rgba(0, 0, 0, .45); }
+  .talon h1 em { font-style: normal; color: #ff5c9c; }
+  .talon p { margin: 0; max-width: 420px; font-size: 14.5px; line-height: 1.6; color: rgba(247, 243, 232, .84); }
+  .tk-pie { display: flex; align-items: center; gap: 10px; padding-top: 18px; border-top: 1.5px dashed rgba(255, 255, 255, .28); }
+  .tk-aerop { flex: 1; padding: 8px 12px; border-radius: 10px; background: rgba(8, 12, 22, .62); border: 1px solid rgba(255, 255, 255, .12); }
+  .tk-aerop small { display: block; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 8.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: rgba(247, 243, 232, .55); margin-bottom: 2px; }
+  .tk-aerop b { display: block; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 21px; font-weight: 600; letter-spacing: .04em; color: #ffc93c; line-height: 1.15; }
+  .tk-flecha { color: #38bdf8; font-size: 17px; flex-shrink: 0; }
+  .puerta { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 40px 42px 34px; border-left: 2px dashed var(--line); border-radius: 0 18px 18px 0; background: var(--paper2); }
+  .puerta::before, .puerta::after { content: ""; position: absolute; left: -15px; width: 26px; height: 26px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
+  .puerta::before { top: -15px; }
+  .puerta::after { bottom: -15px; }
+  .kicker { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--magenta); }
+  .puerta h2 { margin: 10px 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; color: var(--ink); }
+  .puerta h2 em { font-style: normal; color: var(--magenta); }
+  .puerta-sub { margin: 0 0 22px; font-size: 14px; line-height: 1.6; color: var(--ink2); }
+  .terms { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface); color: var(--ink2); font-size: 13.5px; font-weight: 500; line-height: 1.55; cursor: pointer; user-select: none; transition: border-color .15s; }
+  .terms:hover { border-color: var(--magenta-line); }
+  .terms input { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; margin: 1px 0 0; flex-shrink: 0; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--paper2); cursor: pointer; display: grid; place-items: center; transition: background .15s, border-color .15s; }
   .terms input::after { content: ""; width: 10px; height: 5px; border-left: 2.5px solid #fff; border-bottom: 2.5px solid #fff; transform: rotate(-45deg) translate(1px, -1px) scale(0); transition: transform .12s; }
-  .terms input:checked { background: #e11d6c; border-color: #ff5c9c; }
+  .terms input:checked { background: var(--magenta-fill); border-color: var(--magenta); }
   .terms input:checked::after { transform: rotate(-45deg) translate(1px, -1px) scale(1); }
-  .terms input:focus-visible { outline: 2px solid #ffc93c; outline-offset: 2px; }
-  .terms a { color: #ffc93c; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
-  .terms a:hover { color: #fff; }
-  .dc-btn { width: 100%; max-width: 360px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 15px 24px; border: 0; border-radius: 12px; background: #5865f2; color: #fff; font: inherit; font-size: 17px; font-weight: 700; letter-spacing: .01em; cursor: pointer; text-decoration: none; box-shadow: 0 12px 30px rgba(88, 101, 242, .38), inset 0 1px 0 rgba(255, 255, 255, .2); transition: background .15s, transform .12s, box-shadow .12s, opacity .15s; }
-  .dc-btn:hover:not(:disabled) { background: #4752c4; transform: translateY(-1px); box-shadow: 0 14px 34px rgba(88, 101, 242, .46), inset 0 1px 0 rgba(255, 255, 255, .2); }
-  .dc-btn:active:not(:disabled) { transform: translateY(0); }
-  .dc-btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+  .terms input:focus-visible { outline: 2px solid var(--magenta); outline-offset: 2px; }
+  .terms a { color: var(--magenta); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+  .terms a:hover { color: var(--magenta-h); }
+  .dc-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 15px 22px; border: 2px solid var(--ink); border-radius: 12px; background: #5865f2; color: #fff; font: inherit; font-size: 16.5px; font-weight: 700; letter-spacing: .01em; cursor: pointer; text-decoration: none; box-shadow: 4px 4px 0 var(--ink); transition: background .15s, transform .12s, box-shadow .12s, opacity .15s; }
+  .dc-btn:hover:not(:disabled) { background: #4752c4; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+  .dc-btn:active:not(:disabled) { transform: translate(0, 0); box-shadow: 4px 4px 0 var(--ink); }
+  .dc-btn:disabled { opacity: .42; cursor: not-allowed; box-shadow: 2px 2px 0 var(--shadow-soft); }
   .dc-btn svg { width: 22px; height: 22px; flex-shrink: 0; }
-  .gate-links { display: flex; gap: 24px; align-items: center; margin-top: 22px; }
-  .gate-links a { color: rgba(255, 255, 255, .8); text-decoration: none; font-size: 11.5px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; padding-bottom: 3px; border-bottom: 1.5px solid transparent; transition: color .15s, border-color .15s; }
-  .gate-links a:hover { color: #fff; border-color: #ff3d8b; }
-  .gate-note { margin: 18px 0 0; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .42); }
-  .caja { position: relative; z-index: 1; width: 100%; max-width: 680px; padding: 30px 32px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(12, 15, 22, .76); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
+  .puerta-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px 18px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1.5px dashed var(--line); }
+  .puerta-pie a { color: var(--ink); text-decoration: none; font-size: 12.5px; font-weight: 600; border-bottom: 1.5px solid var(--line); transition: color .15s, border-color .15s; }
+  .puerta-pie a:hover { color: var(--magenta); border-color: var(--magenta); }
+  .caja { width: 100%; max-width: 680px; padding: 30px 32px; border: 2px solid var(--ink); border-radius: 18px; background: var(--paper2); box-shadow: 7px 7px 0 var(--shadow-card); }
   .marca-login { display: flex; width: fit-content; align-items: center; gap: 10px; text-decoration: none; margin-bottom: 16px; }
-  .marca-login img { width: 42px; height: 42px; border-radius: 10px; display: block; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
-  .marca-login span { font-size: 23px; font-weight: 800; letter-spacing: -.03em; color: #fff; line-height: 1; }
-  .marca-login em { font-style: normal; color: #ff3d8b; }
-  .caja h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.08; color: #fff; }
-  .caja h1 em { font-style: normal; color: #ff3d8b; }
-  .caja p { color: #c9cdd6; line-height: 1.6; font-size: 14.5px; margin: 0 0 16px; }
-  .caja ol, .caja ul { color: #d6d9e0; line-height: 1.65; font-size: 14px; padding-left: 20px; margin: 0 0 20px; }
+  .marca-login img { width: 42px; height: 42px; border-radius: 10px; display: block; background: #fbf7ec; box-shadow: 3px 3px 0 var(--magenta); }
+  .marca-login span { font-size: 23px; font-weight: 800; letter-spacing: -.03em; color: var(--ink); line-height: 1; }
+  .marca-login em { font-style: normal; color: var(--magenta); }
+  .caja h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.08; color: var(--ink); }
+  .caja h1 em { font-style: normal; color: var(--magenta); }
+  .caja p { color: var(--ink2); line-height: 1.6; font-size: 14.5px; margin: 0 0 16px; }
+  .caja ol, .caja ul { color: var(--ink2); line-height: 1.65; font-size: 14px; padding-left: 20px; margin: 0 0 20px; }
   .caja li { margin-bottom: 10px; }
-  .caja b { color: #fff; }
-  .caja a:not(.btn) { color: #ffc93c; font-weight: 600; }
-  .caja code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); border-radius: 6px; padding: 2px 6px; color: #fff; }
-  .caja pre { margin: 10px 0 0; padding: 14px 16px; background: rgba(0, 0, 0, .45); border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; box-shadow: inset 3px 0 0 #ff3d8b; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.55; color: #f1f2f4; white-space: pre-wrap; }
-  .btn { display: inline-flex; align-items: center; gap: 10px; margin-top: 6px; padding: 13px 22px; border-radius: 11px; background: #5865f2; color: #fff; text-decoration: none; font-size: 13.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 10px 26px rgba(88, 101, 242, .35); transition: background .15s, transform .12s; }
-  .btn:hover { background: #4752c4; transform: translateY(-1px); color: #fff; }
+  .caja b { color: var(--ink); }
+  .caja a:not(.btn) { color: var(--magenta); font-weight: 600; }
+  .caja code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--paper3); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+  .caja pre { margin: 10px 0 0; padding: 14px 16px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 10px; box-shadow: inset 4px 0 0 var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; margin-top: 6px; padding: 13px 22px; border: 2px solid var(--ink); border-radius: 11px; background: #5865f2; color: #fff; text-decoration: none; font-size: 13.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 4px 4px 0 var(--ink); transition: background .15s, transform .12s, box-shadow .12s; }
+  .btn:hover { background: #4752c4; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); color: #fff; }
   .btn svg { width: 18px; height: 18px; }
-  .error { margin: 0 0 18px; padding: 12px 14px; border: 1px solid rgba(248, 113, 113, .55); background: rgba(248, 113, 113, .12); color: #fecaca; font-size: 13.5px; line-height: 1.5; border-radius: 10px; }
+  .error { margin: 0 0 18px; padding: 12px 14px; border: 1.5px solid var(--danger); background: rgba(185, 28, 28, .08); color: var(--danger); font-size: 13.5px; font-weight: 600; line-height: 1.5; border-radius: 10px; }
+  @media (max-width: 860px) {
+    .boleto { grid-template-columns: minmax(0, 1fr); }
+    .talon { min-height: 0; padding: 26px 24px 24px; gap: 22px; border-radius: 18px 18px 0 0; }
+    .talon h1 { font-size: clamp(30px, 7vw, 40px); }
+    .puerta { border-left: 0; border-top: 2px dashed var(--line); border-radius: 0 0 18px 18px; padding: 28px 24px 26px; }
+    .puerta::before, .puerta::after { display: none; }
+  }
   @media (max-width: 480px) {
-    body { padding: 60px 14px 36px; }
-    .volver { top: 16px; left: 14px; }
-    .gate-logo { width: 86px; height: 86px; border-radius: 21px; }
-    .gate-title { margin: 20px 0 22px; }
-    .terms { font-size: 14px; padding: 14px; gap: 12px; }
-    .gate-links { gap: 16px; flex-wrap: wrap; justify-content: center; }
+    .barra { padding: 12px 16px; }
+    .escena { padding: 6px 14px 32px; }
+    .talon { padding: 22px 18px 20px; }
+    .puerta { padding: 24px 18px 22px; }
     .caja { padding: 22px 18px; }
   }
 </style>
+<script>try { if (localStorage.getItem('24brief-tema') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { }</script>
 </head>
 <body>
-<a class="volver" href="/">&larr; Back to 24Brief</a>
+<div class="barra">
+  <a class="volver" href="/">&larr; Back to 24Brief</a>
+  <button type="button" class="tema-btn" id="temaBtn" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
+    <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></svg>
+    <svg class="ico-luna" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
+  </button>
+</div>
 {% if error or listo or falta_guild %}
-<div class="caja">
-  <a class="marca-login" href="/">
-    <img src="/logo.png" alt="24Brief logo">
-    <span>24<em>Brief</em></span>
-  </a>
-  {% if error %}
-  <h1>Sign-in <em>problem</em></h1>
-  <div class="error">{{ error }}</div>
-  <a class="btn" href="/login/discord">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
-    Try again
-  </a>
-  {% elif listo %}
-  <h1>Discord sign-in <em>setup</em></h1>
-  <p>To sign in with Discord, 24Brief needs a Discord application's Client ID, Client Secret and the ATC24 server ID. You only have to do this once.</p>
-  <ol>
-    <li>Open the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a>, press <b>New Application</b> and give it any name (for example <b>24Brief</b>).</li>
-    <li>Go to <b>OAuth2</b>, copy the <b>Client ID</b>, press <b>Reset Secret</b> and copy the <b>Client Secret</b>.</li>
-    <li>In the same <b>OAuth2</b> page, under <b>Redirects</b>, add this exact URL:
-      <pre>{{ redirect }}</pre>
-    </li>
-    <li>In Discord, open <b>User Settings &rarr; Advanced</b> and turn on <b>Developer Mode</b>. Then right-click the <b>ATC24</b> server icon and press <b>Copy Server ID</b>.</li>
-    <li>In the folder that contains <code>app.py</code> (Downloads), create a file named <code>discord.json</code> with:
-      <pre>{
+<main class="escena">
+  <div class="caja">
+    <a class="marca-login" href="/">
+      <img src="/logo.png" alt="24Brief logo">
+      <span>24<em>Brief</em></span>
+    </a>
+    {% if error %}
+    <h1>Sign-in <em>problem</em></h1>
+    <div class="error">{{ error }}</div>
+    <a class="btn" href="/login/discord">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+      Try again
+    </a>
+    {% elif listo %}
+    <h1>Discord sign-in <em>setup</em></h1>
+    <p>To sign in with Discord, 24Brief needs a Discord application's Client ID, Client Secret and the ATC24 server ID. You only have to do this once.</p>
+    <ol>
+      <li>Open the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a>, press <b>New Application</b> and give it any name (for example <b>24Brief</b>).</li>
+      <li>Go to <b>OAuth2</b>, copy the <b>Client ID</b>, press <b>Reset Secret</b> and copy the <b>Client Secret</b>.</li>
+      <li>In the same <b>OAuth2</b> page, under <b>Redirects</b>, add this exact URL:
+        <pre>{{ redirect }}</pre>
+      </li>
+      <li>In Discord, open <b>User Settings &rarr; Advanced</b> and turn on <b>Developer Mode</b>. Then right-click the <b>ATC24</b> server icon and press <b>Copy Server ID</b>.</li>
+      <li>In the folder that contains <code>app.py</code> (Downloads), create a file named <code>discord.json</code> with:
+        <pre>{
   "client_id": "YOUR_CLIENT_ID",
   "client_secret": "YOUR_CLIENT_SECRET",
   "guild_id": "ATC24_SERVER_ID"
 }</pre>
-      Or set the environment variables <code>DISCORD_CLIENT_ID</code>, <code>DISCORD_CLIENT_SECRET</code> and <code>DISCORD_GUILD_ID</code> instead.
-    </li>
-    <li>Come back here and press <b>Sign in with Discord</b>. No bot, no privileged intents: 24Brief asks for the <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code> scopes (your username, the servers you are in, and your nickname in the ATC24 server) and refuses to sign in anyone who is not a member of the ATC24 server.</li>
-  </ol>
-  <a class="btn" href="/login/discord">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
-    Sign in with Discord
-  </a>
-  {% elif falta_guild %}
-  <h1>One last <em>step</em></h1>
-  <p>24Brief only lets members of the ATC24 Discord server sign in, so it needs the server's ID to check that. Your Client ID and Client Secret are already set.</p>
-  <ol>
-    <li>In Discord, open <b>User Settings &rarr; Advanced</b> and turn on <b>Developer Mode</b>.</li>
-    <li>Right-click the <b>ATC24</b> server icon in the server list and press <b>Copy Server ID</b>.</li>
-    <li>Open <code>discord.json</code> (in the folder with <code>app.py</code>) and put that number in the <code>guild_id</code> field:
-      <pre>{
+        Or set the environment variables <code>DISCORD_CLIENT_ID</code>, <code>DISCORD_CLIENT_SECRET</code> and <code>DISCORD_GUILD_ID</code> instead.
+      </li>
+      <li>Come back here and press <b>Sign in with Discord</b>. No bot, no privileged intents: 24Brief asks for the <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code> scopes (your username, the servers you are in, and your nickname in the ATC24 server) and refuses to sign in anyone who is not a member of the ATC24 server.</li>
+    </ol>
+    <a class="btn" href="/login/discord">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+      Sign in with Discord
+    </a>
+    {% elif falta_guild %}
+    <h1>One last <em>step</em></h1>
+    <p>24Brief only lets members of the ATC24 Discord server sign in, so it needs the server's ID to check that. Your Client ID and Client Secret are already set.</p>
+    <ol>
+      <li>In Discord, open <b>User Settings &rarr; Advanced</b> and turn on <b>Developer Mode</b>.</li>
+      <li>Right-click the <b>ATC24</b> server icon in the server list and press <b>Copy Server ID</b>.</li>
+      <li>Open <code>discord.json</code> (in the folder with <code>app.py</code>) and put that number in the <code>guild_id</code> field:
+        <pre>{
   "client_id": "YOUR_CLIENT_ID",
   "client_secret": "YOUR_CLIENT_SECRET",
   "guild_id": "PASTE_SERVER_ID_HERE"
 }</pre>
-      Or set the environment variable <code>DISCORD_GUILD_ID</code> instead.
-    </li>
-    <li>Come back here and press <b>Sign in with Discord</b>. Discord will list the <code>guilds</code> ("Check in what servers you are") and <code>guilds.members.read</code> ("See your nickname in a server") permissions — allow them so 24Brief can verify that you are in ATC24 and read your nickname there.</li>
-  </ol>
-  <a class="btn" href="/login/discord">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
-    Sign in with Discord
-  </a>
-  {% endif %}
-</div>
-{% else %}
-<main class="gate">
-  <img class="gate-logo" src="/logo.png" alt="24Brief">
-  <h1 class="gate-title">24<em>Brief</em></h1>
-  <form class="gate-form" method="get" action="/login/discord">
-    <label class="terms" for="acepto">
-      <input type="checkbox" id="acepto" name="acepto" value="1" required>
-      <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>, and understand that signing in enters me into a binding contract.</span>
-    </label>
-    <button class="dc-btn" id="dcBtn" type="submit" disabled>
+        Or set the environment variable <code>DISCORD_GUILD_ID</code> instead.
+      </li>
+      <li>Come back here and press <b>Sign in with Discord</b>. Discord will list the <code>guilds</code> ("Check in what servers you are") and <code>guilds.members.read</code> ("See your nickname in a server") permissions — allow them so 24Brief can verify that you are in ATC24 and read your nickname there.</li>
+    </ol>
+    <a class="btn" href="/login/discord">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
-      Login with Discord
-    </button>
-  </form>
-  <nav class="gate-links">
-    <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
-    <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
-  </nav>
-  <p class="gate-note">ATC24 members only &middot; not for real-world aviation</p>
+      Sign in with Discord
+    </a>
+    {% endif %}
+  </div>
 </main>
+{% else %}
+<main class="escena">
+  <div class="boleto">
+    <section class="talon">
+      <div class="talon-top">
+        <img src="/logo.png" alt="24Brief logo">
+        <span class="talon-marca">24<i>Brief</i><small>Flight Dispatch</small></span>
+      </div>
+      <div class="talon-medio">
+        <span class="tk-eyebrow">Pilot client &middot; Discord sign-in</span>
+        <h1>Cleared for <em>departure.</em></h1>
+        <p>Sign in with Discord to open the briefing desk: automatic routes, AeroNav charts, a SimBrief-style OFP and live traffic from 24data.</p>
+      </div>
+      <div class="tk-pie" aria-hidden="true">
+        <div class="tk-aerop"><small>Departure</small><b>IPPH</b></div>
+        <span class="tk-flecha">&#9992;</span>
+        <div class="tk-aerop"><small>Arrival</small><b>IKFL</b></div>
+      </div>
+    </section>
+    <section class="puerta">
+      <span class="kicker">Pilot client access</span>
+      <h2>Sign in to <em>continue</em></h2>
+      <p class="puerta-sub">Use your Discord account. 24Brief reads your Discord name and takes your Roblox username from your ATC24 server nickname so your aircraft is highlighted on the map.</p>
+      <form class="gate-form" method="get" action="/login/discord">
+        <label class="terms" for="acepto">
+          <input type="checkbox" id="acepto" name="acepto" value="1" required>
+          <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>, and understand that signing in enters me into a binding contract.</span>
+        </label>
+        <button class="dc-btn" id="dcBtn" type="submit" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+          Login with Discord
+        </button>
+      </form>
+      <div class="puerta-pie">
+        <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
+        <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+      </div>
+    </section>
+  </div>
+</main>
+{% endif %}
 <script>
 (function () {
+  var temaBtn = document.getElementById('temaBtn');
+  function aplicarTema(tema) {
+    if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    if (temaBtn) {
+      temaBtn.setAttribute('aria-pressed', tema === 'dark' ? 'true' : 'false');
+      temaBtn.setAttribute('aria-label', tema === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+      temaBtn.title = tema === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    }
+  }
+  function temaGuardado() {
+    try { return localStorage.getItem('24brief-tema') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+  }
+  aplicarTema(temaGuardado());
+  if (temaBtn) temaBtn.addEventListener('click', function () {
+    var nuevo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('24brief-tema', nuevo); } catch (e) { }
+    aplicarTema(nuevo);
+  });
   var cb = document.getElementById('acepto');
   var bt = document.getElementById('dcBtn');
   if (!cb || !bt) return;
@@ -2649,7 +2768,6 @@ LOGIN = """
   sync();
 })();
 </script>
-{% endif %}
 </body>
 </html>
 """
