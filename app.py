@@ -2400,7 +2400,7 @@ LOGIN = """
   </a>
   {% else %}
   <h1>Sign in with <em>Discord</em></h1>
-  <p>Sign in with Discord to label your own aircraft on the live map.</p>
+  <p>Sign in with Discord to open the pilot client. Access is limited to ATC24 members.</p>
   <ul>
     <li>Your Discord account is used only to read your username, check that you are in the ATC24 server, and read your nickname there so your aircraft is highlighted on the map.</li>
     <li>Set your nickname in the ATC24 Discord server to your Roblox username. A tag after a <code>|</code> is fine, for example <code>Pilot_Name | ATC24</code> &mdash; anything after <code>|</code> is ignored.</li>
@@ -2477,8 +2477,8 @@ LEGAL = """
     <h2>1. Information you enter</h2>
     <p>The flight form asks for callsign, aircraft, origin, destination, flight level and rules. These values are used to build your briefing and are passed to the data sources that need them (24data for airport information, AeroNav for routes and charts). The form is submitted in the page address, so these values appear in the URL &mdash; please don't type personal information into the form fields.</p>
 
-    <h2>2. Signing in with Discord (optional)</h2>
-    <p>You can use 24Brief without signing in. If you press <b>Sign in with Discord</b>, 24Brief asks Discord for the <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code> scopes. They are used only to:</p>
+    <h2>2. Signing in with Discord (required for the pilot client)</h2>
+    <p>The pilot client requires signing in with Discord. When you press <b>Sign in with Discord</b>, 24Brief asks Discord for the <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code> scopes. They are used only to:</p>
     <ul>
       <li>read your Discord username;</li>
       <li>check that you are a member of the ATC24 Discord server (sign-in is refused otherwise);</li>
@@ -2501,7 +2501,7 @@ LEGAL = """
     <ul>
       <li><b>24data</b> (24data.ptfs.app) &mdash; live traffic, flight plans, controllers and ATIS.</li>
       <li><b>AeroNav Charts</b> (aeronav.space) &mdash; routes, navdata and map tiles; the chart catalog and images are read from the public AeroNav Charts Google Drive folder (drive.google.com / googleusercontent.com), and fonts through Google Fonts.</li>
-      <li><b>Discord</b> (discord.com) &mdash; optional sign-in.</li>
+      <li><b>Discord</b> (discord.com) &mdash; sign-in required to use the pilot client.</li>
       <li><b>GitHub</b> (github.com) &mdash; source code and project page, and the hosting provider that runs the app.</li>
     </ul>
 
@@ -2553,7 +2553,7 @@ LEGAL = """
     </ul>
 
     <h2>3. Discord sign-in</h2>
-    <p>Signing in is optional and only available to members of the ATC24 Discord server. You are responsible for your own Discord account. Access may be refused or removed, for example if you leave the server or breach these terms.</p>
+    <p>Signing in is required to use the pilot client and is only available to members of the ATC24 Discord server. You are responsible for your own Discord account. Access may be refused or removed, for example if you leave the server or breach these terms.</p>
 
     <h2>4. Third-party data</h2>
     <p>Traffic, ATIS, flight plans, charts and routes come from public 24data and AeroNav data and from what you type into the form. They may be inaccurate, incomplete or out of date, and they may change at any time. Always check against the official in-game information.</p>
@@ -2840,7 +2840,7 @@ INICIO = """
   <div class="cta-final">
     <div>
       <h3>Ready for your next flight?</h3>
-      <p>Nothing to install and no account needed. Discord sign-in is optional and limited to ATC24 members.</p>
+      <p>Nothing to install. Discord sign-in is required and limited to ATC24 members.</p>
     </div>
     <a class="pill amber" href="/app">Open Pilot Client &#8594;</a>
   </div>
@@ -2888,8 +2888,26 @@ def _roblox_de_nick(nick):
     return nombre[:32]
 
 
+def _sesion_discord():
+    datos = session.get("discord")
+    return datos if isinstance(datos, dict) else None
+
+
+def _destino_seguro(destino):
+    destino = str(destino or "")
+    if not destino.startswith("/") or destino.startswith("//"):
+        return "/app"
+    if destino.startswith(("/login", "/logout", "/callback")):
+        return "/app"
+    return destino
+
+
 @app.route("/login")
 def login():
+    pedido = _destino_seguro(request.args.get("next") or session.get("dc_next") or "/app")
+    if _sesion_discord():
+        return redirect(pedido)
+    session["dc_next"] = pedido
     cfg = discord_cfg()
     if not (cfg["client_id"] and cfg["client_secret"]):
         return render_template_string(LOGIN, listo=True, error=None, redirect=request.url_root.rstrip("/") + "/callback", discord=None)
@@ -2958,7 +2976,7 @@ def callback():
         "avatar": str(usuario.get("avatar") or ""),
         "roblox": _roblox_de_nick(miembro.get("nick") if isinstance(miembro, dict) else ""),
     }
-    return redirect("/app")
+    return redirect(_destino_seguro(session.pop("dc_next", "/app")))
 
 
 @app.route("/logout")
@@ -2969,20 +2987,22 @@ def logout():
 
 @app.route("/")
 def portada():
-    discord = session.get("discord") if isinstance(session.get("discord"), dict) else None
-    return render_template_string(INICIO, discord=discord, drive_url=DRIVE_URL)
+    return render_template_string(INICIO, discord=_sesion_discord(), drive_url=DRIVE_URL)
 
 
 @app.route("/app")
 def inicio():
+    discord = _sesion_discord()
+    if not discord:
+        session["dc_next"] = _destino_seguro(request.full_path.rstrip("?"))
+        return redirect("/login")
     _ws24_asegurar()
     plan = {}
     for clave, valor in request.args.items():
         plan[clave] = valor.strip().upper()
 
     aero = aeronav()
-    discord = session.get("discord") if isinstance(session.get("discord"), dict) else None
-    yo = str(discord.get("roblox") or "") if discord else ""
+    yo = str(discord.get("roblox") or "")
     fixos = sorted([n, p[0], p[1]] for n, p in aero["fixes"].items() if n.isalnum())
     mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE, "fixos": fixos}
     campos = ("callsign", "avion", "origen", "destino", "nivel")
@@ -3230,6 +3250,8 @@ def inicio():
 
 @app.route("/api/acft")
 def api_acft():
+    if not _sesion_discord():
+        return jsonify({"error": "login required"}), 401
     _ws24_asegurar()
     datos = _ws24_acft()
     if datos is None:
@@ -3241,6 +3263,8 @@ def api_acft():
 
 @app.route("/api/planes")
 def api_planes():
+    if not _sesion_discord():
+        return jsonify({"error": "login required"}), 401
     _ws24_asegurar()
     if _ws24_activo():
         acft = _ws24_acft() or consultar("/acft-data") or {}
