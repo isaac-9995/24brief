@@ -2608,6 +2608,12 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   var x = document.getElementById('cuentaCerrar');
   if (x) x.addEventListener('click', cerrarModal);
   if (fondo) fondo.addEventListener('click', function (e) { if (e.target === fondo) cerrarModal(); });
+  if (fondo && /[?&]cuenta=1(?:&|$)/.test(location.search)) {
+    mostrarTab('perfil');
+    llenarDispositivo();
+    fondo.hidden = false;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { }
+  }
 })();
 </script>
 {% endif %}
@@ -3178,6 +3184,19 @@ INICIO = """
   .tema-btn .ico-luna { display: none; }
   html[data-theme="dark"] .tema-btn .ico-sol { display: none; }
   html[data-theme="dark"] .tema-btn .ico-luna { display: block; }
+  .cuenta-mn { position: relative; }
+  .avatar-btn { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--paper3); overflow: hidden; cursor: pointer; display: grid; place-items: center; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s; flex-shrink: 0; }
+  .avatar-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
+  .avatar-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar-fb { font-size: 16px; font-weight: 800; color: var(--ink); }
+  .cuenta-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; min-width: 216px; padding: 6px; border-radius: 12px; background: var(--paper2); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--shadow-card); }
+  .cuenta-pop[hidden] { display: none; }
+  .cuenta-op { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink2); font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; text-align: left; white-space: nowrap; }
+  .cuenta-op svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .cuenta-op:hover { background: var(--paper3); color: var(--ink); }
+  .cuenta-op.salir { position: relative; margin-top: 6px; color: var(--magenta); }
+  .cuenta-op.salir::before { content: ""; position: absolute; left: 8px; right: 8px; top: -4px; border-top: 1px dashed var(--line); }
+  .cuenta-op.salir:hover { background: var(--paper3); color: var(--magenta); }
   .hero { max-width: 1160px; margin: 0 auto; padding: 64px 32px 28px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
   .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px; border-radius: 6px; border: 1.5px solid var(--magenta); background: var(--magenta-soft); color: var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
   .hero h1 { margin: 18px 0 14px; font-size: clamp(38px, 5vw, 68px); line-height: 1.0; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
@@ -3223,11 +3242,6 @@ INICIO = """
   .tarjeta p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
   .tarjeta p em { font-style: normal; color: var(--magenta); font-weight: 700; }
   .tarjeta code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; background: var(--paper3); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--ink); }
-  .cta-final { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 26px; padding: 22px 24px; background: var(--paper2); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 5px 5px 0 var(--shadow-card); }
-  .cta-final h3 { margin: 0 0 4px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
-  .cta-final p { margin: 0; color: var(--ink2); font-size: 14px; }
-  .cta-final .pill { padding: 12px 18px; font-size: 12px; border-width: 2px; box-shadow: 4px 4px 0 var(--ink); }
-  .cta-final .pill:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
   .equipo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 760px; }
   .miembro { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 26px 22px 22px; box-shadow: 5px 5px 0 var(--shadow-card); }
   .miembro-pfp { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--magenta); background: var(--paper3); }
@@ -3248,6 +3262,7 @@ INICIO = """
     .logo-badge { width: 36px; height: 36px; }
     .marca-txt { font-size: 21px; }
     .tema-btn { width: 36px; height: 36px; }
+    .avatar-btn { width: 36px; height: 36px; }
     footer { padding: 20px; }
   }
 </style>
@@ -3267,6 +3282,24 @@ INICIO = """
   </div>
   <div class="header-der">
     <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
+    {% if discord %}
+    <div class="cuenta-mn" id="cuentaMn">
+      <button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="true" aria-expanded="false" aria-controls="cuentaPop" title="Account">
+        <img src="{{ avatar }}" alt="{{ discord.nombre }}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'">
+        <span class="avatar-fb" style="display:none">{{ discord.nombre[:1]|upper }}</span>
+      </button>
+      <div class="cuenta-pop" id="cuentaPop" role="menu" hidden>
+        <a class="cuenta-op" role="menuitem" href="/app?cuenta=1">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+          Manage Account
+        </a>
+        <a class="cuenta-op salir" role="menuitem" href="/logout">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          Sign Out
+        </a>
+      </div>
+    </div>
+    {% endif %}
     <button type="button" class="tema-btn" id="temaBtn" aria-pressed="false" aria-label="Switch to dark mode" title="Switch to dark mode">
       <svg class="ico-sol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.9 4.9l1.9 1.9M17.2 17.2l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.9 19.1l1.9-1.9M17.2 6.8l1.9-1.9"/></svg>
       <svg class="ico-luna" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
@@ -3340,13 +3373,6 @@ INICIO = """
       <p>Sign in with Discord, restricted to ATC24 server members. Your Roblox username is read from your nickname and your aircraft gets a <em>YOU</em> ring on the map.</p>
     </div>
   </div>
-  <div class="cta-final">
-    <div>
-      <h3>Ready for your next flight?</h3>
-      <p>Nothing to install. Discord sign-in is required and limited to ATC24 members.</p>
-    </div>
-    <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
-  </div>
 </section>
 
 <section id="team">
@@ -3395,6 +3421,17 @@ INICIO = """
     try { localStorage.setItem('24brief-tema', nuevo); } catch (e) { }
     aplicarTema(nuevo);
   });
+})();
+(function () {
+  var mn = document.getElementById('cuentaMn');
+  if (!mn) return;
+  var btn = document.getElementById('avatarBtn');
+  var pop = document.getElementById('cuentaPop');
+  function cerrar() { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  function abrir() { pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); if (pop.hidden) abrir(); else cerrar(); });
+  document.addEventListener('click', function (e) { if (!mn.contains(e.target)) cerrar(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrar(); });
 })();
 </script>
 </body>
@@ -3539,7 +3576,8 @@ def logout():
 
 @app.route("/")
 def portada():
-    return render_template_string(INICIO, discord=_sesion_discord(), drive_url=DRIVE_URL)
+    discord = _sesion_discord()
+    return render_template_string(INICIO, discord=discord, avatar=_avatar_discord(discord), drive_url=DRIVE_URL)
 
 
 @app.route("/app")
