@@ -13,3 +13,5 @@ services:
         sync: false
       - key: DISCORD_GUILD_ID
         value: 919656909563371600
+      - key: DISCORD_REDIRECT_URI
+        value: https://two4brief-1o1u.onrender.com/callback

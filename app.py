@@ -3255,6 +3255,15 @@ def _destino_seguro(destino):
     return destino
 
 
+def _raiz_publica():
+    raiz = request.url_root.rstrip("/")
+    if raiz.startswith("http://"):
+        host = raiz[7:].split("/")[0].split(":")[0].lower()
+        if host not in ("localhost", "127.0.0.1") and not host.startswith(("192.168.", "10.")):
+            raiz = "https://" + raiz[7:]
+    return raiz
+
+
 @app.route("/login")
 def login():
     pedido = _destino_seguro(request.args.get("next") or session.get("dc_next") or "/app")
@@ -3262,7 +3271,7 @@ def login():
         return redirect(pedido)
     session["dc_next"] = pedido
     cfg = discord_cfg()
-    redirect_uri = request.url_root.rstrip("/") + "/callback"
+    redirect_uri = _raiz_publica() + "/callback"
     if not (cfg["client_id"] and cfg["client_secret"]):
         return render_template_string(LOGIN, listo=True, falta_guild=False, error=None, redirect=redirect_uri, discord=None)
     if not cfg["guild_id"]:
@@ -3280,7 +3289,7 @@ def login_discord():
         return redirect("/login")
     estado = secrets.token_urlsafe(16)
     session["dc_estado"] = estado
-    destino = cfg["redirect_uri"] or request.url_root.rstrip("/") + "/callback"
+    destino = cfg["redirect_uri"] or _raiz_publica() + "/callback"
     session["dc_redir"] = destino
     url = DC_AUTORIZAR + "?" + urlencode({
         "client_id": cfg["client_id"],
@@ -3302,7 +3311,7 @@ def callback():
     codigo = request.args.get("code", "")
     if not codigo or not esperado or not secrets.compare_digest(estado, esperado):
         return render_template_string(LOGIN, listo=False, error="Invalid or expired sign-in attempt. Please try again.", redirect="", discord=None), 400
-    destino = session.pop("dc_redir", "") or cfg["redirect_uri"] or request.url_root.rstrip("/") + "/callback"
+    destino = session.pop("dc_redir", "") or cfg["redirect_uri"] or _raiz_publica() + "/callback"
     try:
         r = requests.post(DC_TOKEN, data={
             "client_id": cfg["client_id"],

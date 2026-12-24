@@ -5,6 +5,7 @@
 Flight dispatch and briefing web app for the ATC24 community (PTFS on Roblox). A single-file Flask app (`app.py`) with an inline HTML/CSS/JS frontend.
 
 Project page: https://isaac-9995.github.io/24brief/
+Live app: https://two4brief-1o1u.onrender.com/
 
 ## Features
 
@@ -48,8 +49,8 @@ Never commit `discord.json` or any bot token.
 The repo includes `render.yaml` for a free Render web service.
 
 1. Open https://render.com/deploy?repo=https://github.com/isaac-9995/24brief and sign in with GitHub.
-2. Render creates the `24brief` blueprint. The only value to fill in is `DISCORD_CLIENT_SECRET` (copy `client_secret` from your local `discord.json`). Client ID and guild ID are already set in `render.yaml`, and the callback URL is derived from the public address (`https://<your-service>.onrender.com/callback`).
-3. Add `https://<your-service>.onrender.com/callback` in the Discord Developer Portal under **OAuth2 → Redirects** (keep `http://127.0.0.1:5000/callback` for local development).
+2. Render creates the `24brief` blueprint. The only value to fill in is `DISCORD_CLIENT_SECRET` (copy `client_secret` from your local `discord.json`). Client ID, guild ID and the callback URL (`https://two4brief-1o1u.onrender.com/callback`) are already set in `render.yaml`.
+3. Add the callback URL (`https://<your-service>.onrender.com/callback`) in the Discord Developer Portal under **OAuth2 → Redirects** (keep `http://127.0.0.1:5000/callback` for local development).
 4. Free services sleep after 15 minutes without traffic; the first request takes about a minute to wake.
 
 ## Credits
