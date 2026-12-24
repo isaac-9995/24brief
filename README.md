@@ -48,8 +48,8 @@ Never commit `discord.json` or any bot token.
 The repo includes `render.yaml` for a free Render web service.
 
 1. Open https://render.com/deploy?repo=https://github.com/isaac-9995/24brief and sign in with GitHub.
-2. When prompted, fill the environment variables: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`, and `DISCORD_REDIRECT_URI` = `https://<your-service>.onrender.com/callback`.
-3. Add the same callback URL in the Discord Developer Portal under **OAuth2 → Redirects**.
+2. Render creates the `24brief` blueprint. The only value to fill in is `DISCORD_CLIENT_SECRET` (copy `client_secret` from your local `discord.json`). Client ID and guild ID are already set in `render.yaml`, and the callback URL is derived from the public address (`https://<your-service>.onrender.com/callback`).
+3. Add `https://<your-service>.onrender.com/callback` in the Discord Developer Portal under **OAuth2 → Redirects** (keep `http://127.0.0.1:5000/callback` for local development).
 4. Free services sleep after 15 minutes without traffic; the first request takes about a minute to wake.
 
 ## Credits

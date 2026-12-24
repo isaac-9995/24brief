@@ -8,10 +8,8 @@ services:
     healthCheckPath: /healthz
     envVars:
       - key: DISCORD_CLIENT_ID
-        sync: false
+        value: 1585323254573179123
       - key: DISCORD_CLIENT_SECRET
         sync: false
       - key: DISCORD_GUILD_ID
-        sync: false
-      - key: DISCORD_REDIRECT_URI
-        sync: false
+        value: 919656909563371600
