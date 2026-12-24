@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>24Brief — Flight Dispatch for ATC24 / PTFS</title>
-<meta name="description" content="24Brief is a free flight dispatch and briefing web app for the ATC24 community on PTFS: live traffic map, filed flight plans, AeroNav charts and automatic route generation.">
+<meta name="description" content="24Brief is a free flight dispatch and briefing web app for the ATC24 community on PTFS: live traffic map, filed flight plans, AeroNav charts, automatic route generation and a SimBrief-style OFP.">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,6 +31,7 @@
     --magenta-line: rgba(194, 24, 91, .55);
     --amber: #ffc93c;
     --cyan: #38bdf8;
+    --green: #15803d;
   }
   html[data-theme="dark"] {
     --paper: #0c1322;
@@ -51,6 +52,7 @@
     --shadow-soft: rgba(0, 0, 0, .5);
     --magenta-soft: rgba(240, 70, 138, .14);
     --magenta-line: rgba(240, 70, 138, .6);
+    --green: #4ade80;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -76,6 +78,10 @@
   .acciones .pill { padding: 12px 18px; font-size: 12px; box-shadow: 4px 4px 0 var(--ink); border-width: 2px; }
   .acciones .pill:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
   .nota { margin-top: 14px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+  .en-vivo { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper2); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600; color: var(--ink2); text-decoration: none; }
+  .en-vivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(21, 128, 61, .18); flex-shrink: 0; }
+  .en-vivo b { color: var(--ink); font-weight: 600; }
+  .en-vivo:hover { border-color: var(--magenta-line); }
   .panel { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 6px 6px 0 var(--shadow-card); background: #3b5a7e; color: #f7f3e8; }
   .panel-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #101c33; border-bottom: 1px solid rgba(255, 255, 255, .12); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #9fb0c8; }
   .panel-top b { color: var(--amber); font-weight: 600; }
@@ -107,20 +113,28 @@
   .tarjeta .num { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--magenta); }
   .tarjeta h3 { margin: 8px 0 6px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
   .tarjeta p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
+  .tarjeta p + p { margin-top: 9px; }
   .pasos { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 18px; align-items: start; }
+  .pasos.iguales { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   pre { margin: 0; padding: 18px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; box-shadow: inset 4px 0 0 var(--magenta); }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   th, td { text-align: left; padding: 9px 10px; border-bottom: 1px dashed var(--line); }
   th { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
   code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; background: var(--paper3); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--ink); }
+  ol.lista { margin: 12px 0 0; padding-left: 20px; color: var(--ink2); font-size: 14.5px; line-height: 1.6; }
+  ol.lista li { margin-bottom: 8px; }
+  ol.lista li::marker { color: var(--magenta); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 600; }
+  .enlace-vivo { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 13px; font-weight: 600; color: var(--magenta); text-decoration: none; border-bottom: 1.5px solid var(--magenta-line); padding-bottom: 2px; word-break: break-all; }
+  .enlace-vivo:hover { color: var(--magenta-h); border-color: var(--magenta-h); }
   footer { max-width: 1160px; margin: 40px auto 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 22px 32px 34px; border-top: 2px solid var(--ink); color: var(--muted); font-size: 12.5px; }
   footer a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--line); font-weight: 600; }
   footer a:hover { color: var(--magenta); border-color: var(--magenta); }
   footer .pill { padding: 6px 12px; font-size: 10.5px; }
+  .footer-links { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   @media (max-width: 900px) {
     .hero { grid-template-columns: minmax(0, 1fr); padding: 44px 20px 20px; }
     .grid { grid-template-columns: minmax(0, 1fr); }
-    .pasos { grid-template-columns: minmax(0, 1fr); }
+    .pasos, .pasos.iguales { grid-template-columns: minmax(0, 1fr); }
     section { padding: 36px 20px 8px; }
     header { padding: 13px 20px; }
     footer { padding: 20px; }
@@ -145,13 +159,14 @@
   <div>
     <span class="eyebrow">ATC24 &middot; PTFS &middot; Open Source</span>
     <h1>Flight dispatch,<br><em>briefed in seconds.</em></h1>
-    <p>24Brief is a free briefing and dispatch web app for the ATC24 community on PTFS: live traffic, filed flight plans, AeroNav charts and automatic route generation in one place.</p>
+    <p>24Brief is a free briefing and dispatch web app for the ATC24 community on PTFS: live traffic, filed flight plans, AeroNav charts, automatic route generation and a SimBrief-style OFP — in one place, in your browser.</p>
     <div class="acciones">
       <a class="pill amber" href="https://two4brief-1o1u.onrender.com/" target="_blank" rel="noopener">Open 24Brief</a>
       <a class="pill" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">View on GitHub</a>
       <a class="pill" href="https://render.com/deploy?repo=https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">Deploy your own</a>
     </div>
-    <p class="nota">Single-file Flask app &middot; Python &middot; no build step &middot; free to host</p>
+    <a class="en-vivo" href="https://two4brief-1o1u.onrender.com/" target="_blank" rel="noopener"><i></i>Live now &middot; <b>two4brief-1o1u.onrender.com</b></a>
+    <p class="nota">Discord sign-in required for the pilot client &middot; ATC24 members &middot; single-file Flask app</p>
   </div>
   <div class="panel" aria-hidden="true">
     <div class="panel-top"><span>Live traffic</span><b>39 aircraft</b></div>
@@ -179,13 +194,13 @@
   <div class="grid">
     <div class="tarjeta">
       <span class="num">01 / LIVE MAP</span>
-      <h3>Live traffic</h3>
-      <p>Every aircraft on the AeroNav world tiles, fed by the 24data WebSocket with REST fallback. Click any plane to inspect it, drag to pan, scroll to zoom.</p>
+      <h3>Live traffic &amp; world map</h3>
+      <p>Every aircraft on the AeroNav world tiles, fed by the 24data WebSocket with REST fallback. All 24 PTFS airports, enroute waypoints, airspace sector boundaries, click-to-inspect cards, drag to pan, scroll to zoom.</p>
     </div>
     <div class="tarjeta">
       <span class="num">02 / FLIGHT PLANS</span>
       <h3>Filed flight plans</h3>
-      <p>Plans filed in-game are matched to live aircraft and shown as a boarding-pass card with the filed callsign, route, aircraft and level.</p>
+      <p>Plans filed in-game are matched to live aircraft (fuzzy callsign and pilot matching, with a 6-hour plan cache) and shown as a boarding-pass card with the filed callsign, route, aircraft and level.</p>
     </div>
     <div class="tarjeta">
       <span class="num">03 / BRIEFING</span>
@@ -195,31 +210,72 @@
     <div class="tarjeta">
       <span class="num">04 / ROUTING</span>
       <h3>Automatic routes</h3>
-      <p>Randomized Dijkstra over the AeroNav fixes network, with up to five SID/STAR-labelled route options and a reshuffle button.</p>
+      <p>Randomized Dijkstra over the AeroNav fixes network, with up to five SID/STAR-labelled route options and a reshuffle button. The SID and STAR charts for the selected route sit right under the map.</p>
     </div>
     <div class="tarjeta">
       <span class="num">05 / CHARTS</span>
       <h3>Charts, ATIS &amp; controllers</h3>
-      <p>Charts from the AeroNav Charts Google Drive grouped by category for each airport, plus online controllers and live ATIS from 24data.</p>
+      <p>Chart catalog crawled from the AeroNav Charts Google Drive (SID, STAR, APP, TAXI, REF and VFR sectionals), grouped by category for each airport, plus online controllers and live ATIS from 24data.</p>
     </div>
     <div class="tarjeta">
       <span class="num">06 / IDENTITY</span>
       <h3>Discord login for ATC24</h3>
-      <p>Sign in with Discord, restricted to ATC24 server members. Your Roblox username is read from your nickname and your aircraft gets a <em>YOU</em> ring on the map.</p>
+      <p>Sign in with Discord, restricted to ATC24 server members. Your Roblox username is read from your server nickname, your aircraft gets a <em>YOU</em> ring on the map and the map locates it automatically.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">07 / ACCOUNT</span>
+      <h3>Account menu</h3>
+      <p>Your Discord avatar sits in the header: manage your account details and active session, or sign out — in the same paper theme.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">08 / DESIGN</span>
+      <h3>Paper theme &amp; dark mode</h3>
+      <p>An aeronautical-chart paper look with a boarding-pass sign-in page, a dark mode that remembers your choice, and built-in Privacy Policy and Terms of Service pages.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">09 / HOSTING</span>
+      <h3>Free to host</h3>
+      <p>One Flask file in Python, four packages, no build step. This page lives on GitHub Pages and the app runs on a free Render web service.</p>
+    </div>
+  </div>
+</section>
+
+<section id="live">
+  <span class="kicker">Live now</span>
+  <h2>Open it in your browser.</h2>
+  <div class="pasos iguales">
+    <div class="tarjeta">
+      <span class="num">PRODUCTION INSTANCE</span>
+      <h3>Hosted on Render (free)</h3>
+      <p>The pilot client is live at:</p>
+      <p><a class="enlace-vivo" href="https://two4brief-1o1u.onrender.com/" target="_blank" rel="noopener">https://two4brief-1o1u.onrender.com/</a></p>
+      <p style="margin-top:12px">The free instance sleeps after 15 minutes without traffic, so the first visit can take up to a minute to wake up. After that it loads instantly.</p>
+      <p>Signing in is done with Discord and is limited to members of the ATC24 server. The main page is public; the pilot client needs the Discord session.</p>
+      <p><a href="https://two4brief-1o1u.onrender.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> &middot; <a href="https://two4brief-1o1u.onrender.com/terms" target="_blank" rel="noopener">Terms of Service</a></p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">SELF-HOSTING</span>
+      <h3>Deploy your own copy</h3>
+      <ol class="lista">
+        <li>Open <a href="https://render.com/deploy?repo=https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">render.com/deploy?repo=isaac-9995/24brief</a> and sign in with GitHub.</li>
+        <li>Render creates the <code>24brief</code> blueprint. The Discord client ID and guild ID are already set in <code>render.yaml</code>; just paste your <code>DISCORD_CLIENT_SECRET</code> from your local <code>discord.json</code>.</li>
+        <li>Add <code>https://&lt;your-service&gt;.onrender.com/callback</code> under <strong>OAuth2 &rarr; Redirects</strong> in the Discord Developer Portal.</li>
+        <li>Free services sleep after 15 minutes idle; the first request takes about a minute to wake.</li>
+      </ol>
     </div>
   </div>
 </section>
 
 <section id="run">
   <span class="kicker">Run it yourself</span>
-  <h2>One file, three dependencies, zero setup.</h2>
+  <h2>One file, four packages, zero build step.</h2>
   <div class="pasos">
     <pre>git clone https://github.com/isaac-9995/24brief.git
 cd 24brief
 pip install -r requirements.txt
 python app.py
 
-# main page: http://127.0.0.1:5000
+# main page:    http://127.0.0.1:5000
 # pilot client: http://127.0.0.1:5000/app</pre>
     <div class="tarjeta">
       <span class="num">CONFIGURATION</span>
@@ -232,14 +288,18 @@ python app.py
         <tr><td>guild_id</td><td><code>DISCORD_GUILD_ID</code></td></tr>
         <tr><td>redirect_uri</td><td><code>DISCORD_REDIRECT_URI</code></td></tr>
       </table>
-      <p style="margin-top:10px">Add <code>&lt;your-url&gt;/callback</code> under OAuth2 &rarr; Redirects in the Discord Developer Portal.</p>
+      <p style="margin-top:10px">Add <code>http://127.0.0.1:5000/callback</code> (local) and <code>https://&lt;your-service&gt;.onrender.com/callback</code> (production) under <strong>OAuth2 &rarr; Redirects</strong> in the Discord Developer Portal, with the scopes <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code>.</p>
     </div>
   </div>
 </section>
 
 <footer>
   <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
-  <span>Data: <a href="https://24data.ptfs.app" target="_blank" rel="noopener">24data</a> &middot; Charts, routes and map: <a href="https://aeronav.space" target="_blank" rel="noopener">AeroNav Charts</a></span>
+  <span class="footer-links">
+    <a href="https://two4brief-1o1u.onrender.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+    <a href="https://two4brief-1o1u.onrender.com/terms" target="_blank" rel="noopener">Terms of Service</a>
+    <a href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
+  </span>
   <button type="button" class="pill" id="temaBtn" aria-pressed="false">Dark mode</button>
 </footer>
 
