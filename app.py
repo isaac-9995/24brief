@@ -25,7 +25,6 @@ app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 API = "https://24data.ptfs.app"
 AERONAV = "https://aeronav.space"
-# Public Google Drive folder "Aeronav Charts Data WEBSITE": one folder per ICAO airport
 DRIVE_CARPETA = "1LgaFuNboU7XOnN0sHTd53gWDJXO8K9RR"
 DRIVE_URL = "https://drive.google.com/drive/folders/" + DRIVE_CARPETA
 TTL = {"/acft-data": 3, "/controllers": 6, "/atis": 6}
@@ -36,7 +35,6 @@ DC_USUARIO = "https://discord.com/api/users/@me"
 DC_GREMIOS = "https://discord.com/api/users/@me/guilds"
 DC_MIEMBRO = "https://discord.com/api/users/@me/guilds/{}/member"
 
-# PTFS airports missing from AeroNav NAV_AIRPORTS, positioned from the AeroNav enroute chart symbols
 AEROPUERTOS_EXTRA = {
     "IBAR": [27901, 37933],
     "ITEY": [-41098, -9363],
@@ -44,7 +42,6 @@ AEROPUERTOS_EXTRA = {
     "IUFO": [9204, -4581],
 }
 
-# AeroNav enroute chart airspace boundaries (sector pair labels), digitized in map coordinates
 SECTORES_AIRE = [
     [[-28457, -48141], [-18091, -13063], [-16636, -16844], [9076, -16960]],
     [[9076, -48141], [9076, -16960]],
@@ -590,7 +587,6 @@ _DRIVE_CATEGORIA = {
     "SIDs": "SID",
     "STARs": "STAR",
 }
-# Root Drive folders that are not per-airport: keyword in file name -> (ICAO, chart id, title)
 _DRIVE_SOP = [
     ("rockford", "IRFD", "SOP", "ROCKFORD SOP"),
     ("grindavik", "IGRV", "SOP", "GRINDAVIK SOP"),
