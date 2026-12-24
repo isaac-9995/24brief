@@ -1305,6 +1305,10 @@ PAGINA = """
   h2 { margin: 0 0 16px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
   .suave { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; display: block; }
   .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+  .fl-aviso { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 11px 13px; border: 1.5px solid var(--amber); border-radius: 10px; background: rgba(246, 190, 0, .15); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.5; }
+  .fl-aviso[hidden] { display: none; }
+  .fl-aviso b { flex: 0 0 auto; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 3px 7px; margin-top: 1px; border-radius: 6px; border: 1.5px solid var(--ink); background: var(--amber); color: #15213b; white-space: nowrap; }
+  input.fl-mal { border-color: #d97706; box-shadow: 0 0 0 3px rgba(246, 190, 0, .22); }
   label { display: block; min-width: 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
   label.span2 { grid-column: 1 / -1; }
   input, select { width: 100%; min-width: 0; margin-top: 7px; padding: 11px 13px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); border-radius: 9px; font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .01em; text-transform: uppercase; transition: border-color .15s, box-shadow .15s; }
@@ -1313,6 +1317,7 @@ PAGINA = """
   button.primary { margin-top: 18px; width: 100%; padding: 14px 22px; border: 2px solid var(--ink); border-radius: 10px; background: var(--magenta-fill); color: #fff; font: inherit; font-size: 14px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 4px 4px 0 var(--ink); transition: background .15s, transform .12s, box-shadow .12s; }
   button.primary:hover { background: var(--magenta-fill-h); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
   button.primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  button.primary:disabled, button.primary:disabled:hover, button.primary:disabled:active { opacity: .5; cursor: not-allowed; transform: none; box-shadow: 3px 3px 0 var(--ink); background: var(--magenta-fill); }
   .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--paper2); color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none; transition: background .15s, color .15s, box-shadow .12s; white-space: nowrap; }
   .pill:hover { background: var(--ink); color: var(--paper); }
   .pill.amber { background: var(--magenta-fill); color: #fff; border-color: var(--ink); }
@@ -1395,7 +1400,10 @@ PAGINA = """
   .mapa-card { position: static; }
   .mapa-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .mapa-barra h2 { margin: 0; }
-  .mapa-caja { position: relative; height: calc(100vh - 420px); min-height: 420px; border-radius: 12px; overflow: hidden; background: #3b5a7e; margin-top: 12px; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--shadow-map); }
+  .mapa-caja { position: relative; height: calc(100vh - 420px); min-height: 420px; overflow: hidden; background: #3b5a7e; margin-top: 12px; }
+  .mapa-caja:fullscreen { width: 100vw; height: 100vh; }
+  .mapa-caja:-webkit-full-screen { width: 100vw; height: 100vh; }
+  .mapa-caja.pantalla-completa { position: fixed; inset: 0; z-index: 90; width: 100vw; height: 100vh; min-height: 0; margin: 0; }
   #mapa { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   #mapa.arrastrando { cursor: grabbing; }
   .estado { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--sky); }
@@ -1403,6 +1411,10 @@ PAGINA = """
   .mapa-ctrl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
   .mapa-ctrl button { width: 36px; height: 36px; padding: 0; border-radius: 9px; font: inherit; font-size: 17px; font-weight: 700; background: rgba(13, 22, 40, .86); color: #f4f1e8; border: 1px solid rgba(255, 255, 255, .2); cursor: pointer; backdrop-filter: blur(6px); }
   .mapa-ctrl button:hover { background: #f6be00; color: #101a30; border-color: #f6be00; }
+  #mapaFull svg { width: 18px; height: 18px; display: block; margin: 0 auto; }
+  #mapaFull .ico-contraer { display: none; }
+  #mapaFull.activo .ico-expandir { display: none; }
+  #mapaFull.activo .ico-contraer { display: block; }
   .ficha { --amber: #ffc93c; --text: #f7f3e8; --muted: #a8adbd; position: absolute; left: 12px; bottom: 12px; display: none; background: rgba(12, 20, 36, .94); border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px; padding: 12px 14px; font-size: 12.5px; line-height: 1.65; max-width: 320px; color: var(--text); backdrop-filter: blur(8px); }
   .ficha b { display: block; color: var(--amber); font-size: 14px; letter-spacing: .03em; margin-bottom: 3px; }
   .ficha-plan { margin-top: 5px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .12); color: #d4d4d8; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 110px; overflow-y: auto; }
@@ -1435,6 +1447,19 @@ PAGINA = """
   footer a:hover { color: var(--magenta); border-color: var(--magenta); }
   .footer-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .footer-links .pill { padding: 6px 12px; font-size: 10.5px; }
+  .version-link { padding: 4px 2px; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--ink); cursor: pointer; border-bottom: 1.5px solid transparent; }
+  .version-link:hover { color: var(--magenta); border-bottom-color: var(--magenta); }
+  .cl-fondo { position: fixed; inset: 0; z-index: 95; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(12, 19, 34, .55); backdrop-filter: blur(4px); }
+  .cl-fondo[hidden] { display: none; }
+  .cl-modal { position: relative; width: min(580px, 100%); max-height: 88vh; overflow-y: auto; background: var(--paper2); color: var(--ink); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 7px 7px 0 var(--shadow-card); padding: 26px 28px 24px; }
+  .cl-kicker { display: inline-block; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--magenta); }
+  .cl-modal h3 { margin: 6px 44px 4px 0; font-size: 26px; font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
+  .cl-fecha { margin: 0 0 14px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .cl-lista { list-style: none; margin: 0; padding: 0; }
+  .cl-lista li { padding: 11px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+  .cl-lista li:last-child { border-bottom: 0; }
+  .cl-lista b { display: block; margin-bottom: 2px; font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+  .cl-pie { display: flex; justify-content: flex-end; margin-top: 12px; }
   @media (max-width: 980px) {
     header { padding: 12px 18px; }
     .marca-txt { font-size: 21px; }
@@ -1511,15 +1536,19 @@ PAGINA = """
       <div class="form-grid">
         <label>Callsign<input name="callsign" value="{{ datos.callsign }}" required></label>
         <label>Aircraft<input name="avion" value="{{ datos.avion }}" required></label>
-        <label>Origin<input name="origen" value="{{ datos.origen }}" maxlength="4" required></label>
-        <label>Destination<input name="destino" value="{{ datos.destino }}" maxlength="4" required></label>
-        <label>Flight level<input name="nivel" value="{{ datos.nivel }}" required></label>
-        <label>Rules<select name="reglas">
+        <label>Origin<input id="fOrigen" name="origen" value="{{ datos.origen }}" maxlength="4" required></label>
+        <label>Destination<input id="fDestino" name="destino" value="{{ datos.destino }}" maxlength="4" required></label>
+        <label>Flight level<input id="fNivel" name="nivel" value="{{ datos.nivel }}" required></label>
+        <label>Rules<select id="fReglas" name="reglas">
           <option value="IFR" {% if datos.reglas != 'VFR' %}selected{% endif %}>IFR</option>
           <option value="VFR" {% if datos.reglas == 'VFR' %}selected{% endif %}>VFR</option>
         </select></label>
       </div>
-      <button class="primary" type="submit">Generate briefing &#8594;</button>
+      <div class="fl-aviso" id="flAviso" role="alert"{% if not aviso_fl %} hidden{% endif %}>
+        <b>Warning</b>
+        <span id="flAvisoTexto">{{ aviso_fl }}</span>
+      </div>
+      <button class="primary" type="submit" id="btnGenerar">Generate briefing &#8594;</button>
     </form>
 
     {% if plan %}
@@ -1661,6 +1690,7 @@ PAGINA = """
           <button type="button" id="zoomIn" title="Zoom in">+</button>
           <button type="button" id="zoomOut" title="Zoom out">&minus;</button>
           <button type="button" id="zoomFit" title="Fit">&#8634;</button>
+          <button type="button" id="mapaFull" title="Fullscreen" aria-label="Fullscreen"><svg class="ico-expandir" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="ico-contraer" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg></button>
         </div>
         <div class="ficha" id="ficha"></div>
       </div>
@@ -1714,10 +1744,28 @@ PAGINA = """
 <footer>
   <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
   <span class="footer-links">
+    <button type="button" class="version-link" id="versionBtn" title="View changelog">pre-release V2</button>
     <a class="pill" href="/privacy">Privacy Policy</a>
     <a class="pill" href="/terms">Terms of Service</a>
   </span>
 </footer>
+
+<div class="cl-fondo" id="clFondo" hidden>
+  <div class="cl-modal" role="dialog" aria-modal="true" aria-labelledby="clTitulo">
+    <button type="button" class="cuenta-x" id="clCerrar" aria-label="Close">&times;</button>
+    <span class="cl-kicker">Changelog &middot; pre-release V2</span>
+    <h3 id="clTitulo">What's new in 24Brief</h3>
+    <p class="cl-fecha">December 24, 2026</p>
+    <ul class="cl-lista">
+      <li><b>Our Team</b>New &ldquo;Our Team&rdquo; section on the main page: Isaac (@Aviator9995), Owner and Developer of 24Brief, and sweet_kid, Owner of AeroNav Charts, main partner of 24Brief.</li>
+      <li><b>Borderless map + fullscreen</b>The live traffic map is now borderless, and a new button in the map controls puts it in fullscreen to fill your whole screen. Press it again or hit Esc to exit.</li>
+      <li><b>IFR flight level rule</b>The New flight box now warns when an IFR flight level breaks the aeronautical rule: flying east requires an even flight level (FL020, FL040, FL060) and flying west requires an odd one (FL010, FL030, FL050). VFR flights are not affected.</li>
+      <li><b>No briefing with a wrong level</b>If an IFR flight level breaks the rule, Generate briefing is disabled and the briefing cannot be generated until the level is fixed.</li>
+      <li><b>24Brief is live</b>24Brief is now available online at two4brief-1o1u.onrender.com, with an updated English landing page on GitHub Pages.</li>
+    </ul>
+    <div class="cl-pie"><button type="button" class="pill amber" id="clOk">Got it</button></div>
+  </div>
+</div>
 
 <div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Chart viewer" aria-hidden="true">
   <div class="visor-caja">
@@ -1766,7 +1814,7 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   const dpr = window.devicePixelRatio || 1;
   const vista = { x: 0, y: 0, k: 0.01 };
   const tiles = new Map();
-  let ancho = 0, alto = 0, encuadrado = false, frame = 0;
+  let ancho = 0, alto = 0, encuadrado = false, frame = 0, tocado = false;
   let flota = {};
   let seleccion = null;
   let yo = String((MAPA.yo || '')).trim();
@@ -1810,10 +1858,16 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   function redimensionar() {
     const r = caja.getBoundingClientRect();
     if (!r.width || !r.height) return;
+    const cx = ancho ? (ancho / 2 - vista.x) / vista.k : 0;
+    const cy = alto ? (alto / 2 - vista.y) / vista.k : 0;
     ancho = r.width; alto = r.height;
     canvas.width = Math.round(ancho * dpr);
     canvas.height = Math.round(alto * dpr);
-    if (!encuadrado) encuadrar();
+    if (!encuadrado || !tocado) encuadrar();
+    else {
+      vista.x = ancho / 2 - cx * vista.k;
+      vista.y = alto / 2 - cy * vista.k;
+    }
     programar();
   }
 
@@ -2173,7 +2227,7 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   canvas.addEventListener('pointermove', function (e) {
     if (!arrastre) return;
     const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) movido = true;
+    if (Math.abs(dx) + Math.abs(dy) > 3) { movido = true; tocado = true; }
     vista.x = arrastre.vx + dx;
     vista.y = arrastre.vy + dy;
     programar();
@@ -2199,10 +2253,12 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
     vista.x = cx - (cx - vista.x) * f;
     vista.y = cy - (cy - vista.y) * f;
     vista.k = k;
+    tocado = true;
     programar();
   }, { passive: false });
 
   function zoom(f) {
+    tocado = true;
     const cx = ancho / 2, cy = alto / 2;
     const k = Math.min(2, Math.max(0.002, vista.k * f));
     const g = k / vista.k;
@@ -2213,7 +2269,41 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   }
   document.getElementById('zoomIn').addEventListener('click', function () { zoom(1.5); });
   document.getElementById('zoomOut').addEventListener('click', function () { zoom(1 / 1.5); });
-  document.getElementById('zoomFit').addEventListener('click', function () { encuadrado = false; encuadrar(); programar(); });
+  document.getElementById('zoomFit').addEventListener('click', function () { encuadrado = false; tocado = false; encuadrar(); programar(); });
+  const mapaFull = document.getElementById('mapaFull');
+  function mapaCompleto() { return document.fullscreenElement === caja || caja.classList.contains('pantalla-completa'); }
+  function pintarBotonFull() {
+    const activo = mapaCompleto();
+    mapaFull.classList.toggle('activo', activo);
+    const texto = activo ? 'Exit fullscreen' : 'Fullscreen';
+    mapaFull.title = texto;
+    mapaFull.setAttribute('aria-label', texto);
+  }
+  function alternarFull() {
+    if (caja.classList.contains('pantalla-completa')) {
+      caja.classList.remove('pantalla-completa');
+      pintarBotonFull();
+      return;
+    }
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    if (caja.requestFullscreen) {
+      caja.requestFullscreen().catch(function () {
+        caja.classList.add('pantalla-completa');
+        pintarBotonFull();
+      });
+    } else {
+      caja.classList.add('pantalla-completa');
+      pintarBotonFull();
+    }
+  }
+  mapaFull.addEventListener('click', alternarFull);
+  document.addEventListener('fullscreenchange', pintarBotonFull);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && caja.classList.contains('pantalla-completa')) {
+      caja.classList.remove('pantalla-completa');
+      pintarBotonFull();
+    }
+  });
 
   function pintarEstado(error) {
     if (error) {
@@ -2355,6 +2445,49 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
     });
   });
 
+  const fOrigen = document.getElementById('fOrigen');
+  const fDestino = document.getElementById('fDestino');
+  const fNivel = document.getElementById('fNivel');
+  const fReglas = document.getElementById('fReglas');
+  const flAviso = document.getElementById('flAviso');
+  const flAvisoTexto = document.getElementById('flAvisoTexto');
+  const btnGenerar = document.getElementById('btnGenerar');
+  function revisarFL() {
+    let texto = '';
+    if (fReglas && fReglas.value === 'IFR') {
+      const o = aeropuertos[String(fOrigen.value || '').trim().toUpperCase()];
+      const d = aeropuertos[String(fDestino.value || '').trim().toUpperCase()];
+      const dig = String(fNivel.value || '').replace(/[^0-9]/g, '');
+      if (o && d && dig) {
+        const dx = d[0] - o[0];
+        const miles = Math.floor(parseInt(dig.slice(0, 3).padStart(3, '0'), 10) / 10);
+        const impar = miles % 2 === 1;
+        if (dx > 0 && impar) texto = 'Flying east IFR requires an even flight level \u2014 for example FL020, FL040 or FL060.';
+        else if (dx < 0 && !impar) texto = 'Flying west IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050.';
+      }
+    }
+    if (flAviso && flAvisoTexto) {
+      flAvisoTexto.textContent = texto;
+      flAviso.hidden = !texto;
+    }
+    if (fNivel) fNivel.classList.toggle('fl-mal', !!texto);
+    if (btnGenerar) {
+      btnGenerar.disabled = !!texto;
+      btnGenerar.title = texto ? 'Fix the flight level to generate the briefing' : '';
+    }
+  }
+  if (fOrigen && fDestino && fNivel && fReglas) {
+    [fOrigen, fDestino, fNivel].forEach(function (el) { el.addEventListener('input', revisarFL); });
+    fReglas.addEventListener('change', revisarFL);
+    if (btnGenerar && btnGenerar.form) {
+      btnGenerar.form.addEventListener('submit', function (e) {
+        revisarFL();
+        if (btnGenerar.disabled) e.preventDefault();
+      });
+    }
+    revisarFL();
+  }
+
   new ResizeObserver(redimensionar).observe(caja);
   redimensionar();
   cargarFlota();
@@ -2478,6 +2611,31 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
 })();
 </script>
 {% endif %}
+<script>
+(function () {
+  var CL_VERSION = 'v2';
+  var CLAVE = '24brief-changelog';
+  var fondo = document.getElementById('clFondo');
+  if (!fondo) return;
+  var btn = document.getElementById('versionBtn');
+  function abrir() { fondo.hidden = false; document.body.style.overflow = 'hidden'; }
+  function cerrar() {
+    fondo.hidden = true;
+    document.body.style.overflow = '';
+    try { localStorage.setItem(CLAVE, CL_VERSION); } catch (e) { }
+  }
+  if (btn) btn.addEventListener('click', abrir);
+  var x = document.getElementById('clCerrar');
+  if (x) x.addEventListener('click', cerrar);
+  var ok = document.getElementById('clOk');
+  if (ok) ok.addEventListener('click', cerrar);
+  fondo.addEventListener('click', function (e) { if (e.target === fondo) cerrar(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !fondo.hidden) cerrar(); });
+  var visto = null;
+  try { visto = localStorage.getItem(CLAVE); } catch (e) { }
+  if (visto !== CL_VERSION) abrir();
+})();
+</script>
 </body>
 </html>
 """
@@ -3070,6 +3228,12 @@ INICIO = """
   .cta-final p { margin: 0; color: var(--ink2); font-size: 14px; }
   .cta-final .pill { padding: 12px 18px; font-size: 12px; border-width: 2px; box-shadow: 4px 4px 0 var(--ink); }
   .cta-final .pill:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+  .equipo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 760px; }
+  .miembro { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 26px 22px 22px; box-shadow: 5px 5px 0 var(--shadow-card); }
+  .miembro-pfp { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--magenta); background: var(--paper3); }
+  .miembro h3 { margin: 18px 0 3px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+  .miembro .handle { display: block; margin-top: 2px; font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 600; color: var(--magenta); }
+  .miembro .rol { width: 100%; margin: 12px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 14.5px; line-height: 1.5; color: var(--ink2); }
   footer { max-width: 1160px; margin: 40px auto 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 22px 32px 34px; border-top: 2px solid var(--ink); color: var(--muted); font-size: 12.5px; }
   footer a { color: var(--ink); text-decoration: none; border-bottom: 1.5px solid var(--line); font-weight: 600; }
   footer a:hover { color: var(--magenta); border-color: var(--magenta); }
@@ -3078,6 +3242,7 @@ INICIO = """
   @media (max-width: 900px) {
     .hero { grid-template-columns: minmax(0, 1fr); padding: 44px 20px 20px; }
     .grid { grid-template-columns: minmax(0, 1fr); }
+    .equipo { grid-template-columns: minmax(0, 1fr); }
     section { padding: 36px 20px 8px; }
     header { padding: 13px 20px; }
     .logo-badge { width: 36px; height: 36px; }
@@ -3181,6 +3346,23 @@ INICIO = """
       <p>Nothing to install. Discord sign-in is required and limited to ATC24 members.</p>
     </div>
     <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
+  </div>
+</section>
+
+<section id="team">
+  <span class="kicker">Our Team</span>
+  <h2>The people behind 24Brief.</h2>
+  <div class="equipo">
+    <div class="miembro">
+      <img class="miembro-pfp" src="/team-isaac.webp" alt="Isaac profile picture">
+      <h3>Isaac<span class="handle">@Aviator9995</span></h3>
+      <p class="rol">Owner and Developer of 24Brief</p>
+    </div>
+    <div class="miembro">
+      <img class="miembro-pfp" src="/team-sweetkid.webp" alt="sweet_kid profile picture">
+      <h3>sweet_kid</h3>
+      <p class="rol">Owner of AeroNav Charts, main partner of 24Brief</p>
+    </div>
   </div>
 </section>
 
@@ -3377,13 +3559,25 @@ def inicio():
     mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE, "fixos": fixos}
     campos = ("callsign", "avion", "origen", "destino", "nivel")
     if not all(plan.get(c) for c in campos):
-        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL)
+        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL, aviso_fl="")
 
     plan["reglas"] = "VFR" if plan.get("reglas") == "VFR" else "IFR"
     digitos = re.sub(r"\D", "", plan["nivel"])
     plan["fl"] = digitos[:3].zfill(3) if digitos else ""
     if plan["fl"]:
         plan["nivel"] = "FL" + plan["fl"]
+    aviso_fl = ""
+    if plan["reglas"] == "IFR" and plan["fl"]:
+        o = aero["nav"].get(plan["origen"])
+        d = aero["nav"].get(plan["destino"])
+        if o and d and d[0] != o[0]:
+            impar = (int(plan["fl"]) // 10) % 2 == 1
+            if d[0] > o[0] and impar:
+                aviso_fl = "Flying east IFR requires an even flight level \u2014 for example FL020, FL040 or FL060."
+            elif d[0] < o[0] and not impar:
+                aviso_fl = "Flying west IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050."
+    if aviso_fl:
+        return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL, aviso_fl=aviso_fl)
     velocidad = re.sub(r"\D", "", plan.get("velocidad", ""))
     plan["velocidad"] = min(max(int(velocidad), 40), 2000) if velocidad else 250
     try:
@@ -3616,6 +3810,7 @@ def inicio():
         avatar=_avatar_discord(discord),
         yo=yo,
         drive_url=DRIVE_URL,
+        aviso_fl="",
     )
 
 
@@ -3669,6 +3864,24 @@ def logo_png():
 def login_bg():
     return send_file(
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "login-bg.webp"),
+        mimetype="image/webp",
+        max_age=86400,
+    )
+
+
+@app.route("/team-isaac.webp")
+def team_isaac():
+    return send_file(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "team-isaac.webp"),
+        mimetype="image/webp",
+        max_age=86400,
+    )
+
+
+@app.route("/team-sweetkid.webp")
+def team_sweetkid():
+    return send_file(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "team-sweetkid.webp"),
         mimetype="image/webp",
         max_age=86400,
     )
