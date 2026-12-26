@@ -57,21 +57,32 @@ SECTORES_AIRE = [
     [[10938, 13639], [12916, 20504], [13323, 22831], [14138, 27892], [2794, 33535], [2677, 50870]],
 ]
 
+AIRSPACE_AIRPORTS = {
+    "Rockford": ("IRFD", "IMLR", "IGAR", "IBLT", "ITRC"),
+    "Cyprus": ("ILAR", "IPAP", "IIAB", "IHEN", "IBAR"),
+    "Izolirani": ("IZOL", "IJAF", "ISCM"),
+    "Orenji": ("ITKO", "IBRD", "IDCS"),
+    "Perth": ("IPPH", "ILKL"),
+    "Saint Barth": ("IBTH", "ISKP", "IUFO"),
+    "Grindavik": ("IKFL", "ITEY"),
+    "Sauthemptona": ("ISAU",),
+}
+
 ETIQUETAS_AIRE = [
-    ["TOKYO / KEFLAVIK", -24199, -27199, 73.7],
-    ["PERTH / TOKYO", 8262, -30689, 90.0],
-    ["TOKYO / BARTHÉLEMY", -8608, -18356, 0.0],
-    ["KEFLAVIK / BARTHÉLEMY", -21058, -7187, -67.5],
-    ["KEFLAVIK / ROCKFORD", -26061, 492, -40.3],
-    ["BARTHÉLEMY / ROCKFORD", -9539, 957, 16.3],
-    ["KEFLAVIK / SAUTHAMPTONA", -38277, 15617, 21.8],
-    ["SAUTHAMPTONA / ROCKFORD", -23850, 38538, 90.0],
-    ["ROCKFORD / LARNACA", 1863, 42377, 90.0],
-    ["BARTHÉLEMY / LARNACA", 23038, 18991, -15.3],
-    ["IZOLIRANI / BARTHÉLEMY", 26529, 4448, 45.7],
+    ["ORENJI / GRINDAVIK", -24199, -27199, 73.7],
+    ["PERTH / ORENJI", 8262, -30689, 90.0],
+    ["ORENJI / SAINT BARTH", -8608, -18356, 0.0],
+    ["GRINDAVIK / SAINT BARTH", -21058, -7187, -67.5],
+    ["GRINDAVIK / ROCKFORD", -26061, 492, -40.3],
+    ["SAINT BARTH / ROCKFORD", -9539, 957, 16.3],
+    ["GRINDAVIK / SAUTHEMPTONA", -38277, 15617, 21.8],
+    ["SAUTHEMPTONA / ROCKFORD", -23850, 38538, 90.0],
+    ["ROCKFORD / CYPRUS", 1863, 42377, 90.0],
+    ["SAINT BARTH / CYPRUS", 23038, 18991, -15.3],
+    ["IZOLIRANI / SAINT BARTH", 26529, 4448, 45.7],
     ["PERTH / IZOLIRANI", 37698, -12655, -30.1],
-    ["IZOLIRANI / LARNACA", 41654, 20736, 11.9],
-    ["PERTH / BARTHÉLEMY", 13847, -10677, 71.0],
+    ["IZOLIRANI / CYPRUS", 41654, 20736, 11.9],
+    ["PERTH / SAINT BARTH", 13847, -10677, 71.0],
 ]
 
 
@@ -833,12 +844,27 @@ def _cruzan(a, b, c, d):
     return ((o1 > 0 and o2 < 0) or (o1 < 0 and o2 > 0)) and ((o3 > 0 and o4 < 0) or (o3 < 0 and o4 > 0))
 
 
-def mismo_espacio_aire(a, b):
+def _sin_cruces(a, b):
     for linea in SECTORES_AIRE:
         for c, d in zip(linea, linea[1:]):
             if _cruzan(a, b, c, d):
                 return False
     return True
+
+
+def espacio_de(codigo):
+    for nombre, codigos in AIRSPACE_AIRPORTS.items():
+        if codigo in codigos:
+            return nombre
+    return ""
+
+
+def mismo_espacio_aire(origen, destino, a, b):
+    eo = espacio_de(origen)
+    ed = espacio_de(destino)
+    if eo and ed:
+        return eo == ed
+    return _sin_cruces(a, b)
 
 
 def formato_ete(minutos):
@@ -1776,7 +1802,7 @@ PAGINA = """
     <ul class="cl-lista">
       <li><b>Our Team</b>New &ldquo;Our Team&rdquo; section on the main page: Isaac (@Aviator9995), Owner and Developer of 24Brief, and sweet_kid, Owner of AeroNav Charts, main partner of 24Brief.</li>
       <li><b>Borderless map + fullscreen</b>The live traffic map is now borderless, and a new button in the map controls puts it in fullscreen to fill your whole screen. Press it again or hit Esc to exit.</li>
-      <li><b>VFR airspace rule</b>VFR flights must stay inside the origin airspace. If the destination airport is outside it, the New flight box warns you and Generate briefing is disabled.</li>
+      <li><b>VFR airspace rule</b>VFR flights must stay inside the origin airspace: Rockford, Cyprus, Izolirani, Orenji, Perth, Saint Barth, Grindavik or Sauthemptona. If the destination airport is outside it, the New flight box warns you and Generate briefing is disabled. Map airspace boundaries now use these ATC24 names too.</li>
       <li><b>IFR flight level rule</b>The New flight box now warns when an IFR flight level breaks the aeronautical rule: flying east requires an odd flight level (FL010, FL030, FL050) and flying west requires an even one (FL020, FL040, FL060). VFR flights are not affected.</li>
       <li><b>No briefing with a wrong level</b>If an IFR flight level breaks the rule, Generate briefing is disabled and the briefing cannot be generated until the level is fixed.</li>
       <li><b>24Brief is live</b>24Brief is now available online at two4brief-1o1u.onrender.com, with an updated English landing page on GitHub Pages.</li>
@@ -2475,6 +2501,13 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
     const o1 = lado(a, b, c), o2 = lado(a, b, d), o3 = lado(c, d, a), o4 = lado(c, d, b);
     return ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0));
   }
+  function espacioDe(codigo) {
+    const espacios = MAPA.espacios || {};
+    for (const nombre in espacios) {
+      if (espacios[nombre].indexOf(codigo) !== -1) return nombre;
+    }
+    return '';
+  }
   function mismoAire(a, b) {
     const lineas = MAPA.aire || [];
     for (let i = 0; i < lineas.length; i++) {
@@ -2498,8 +2531,15 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
           if (dx > 0 && !impar) texto = 'Flying east IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050.';
           else if (dx < 0 && impar) texto = 'Flying west IFR requires an even flight level \u2014 for example FL020, FL040 or FL060.';
         }
-      } else if (fReglas.value === 'VFR' && o && d && !mismoAire(o, d)) {
-        texto = 'VFR flights must stay inside the origin airspace \u2014 choose a destination airport in the same airspace.';
+      } else if (fReglas.value === 'VFR' && o && d) {
+        const eo = espacioDe(String(fOrigen.value || '').trim().toUpperCase());
+        const ed = espacioDe(String(fDestino.value || '').trim().toUpperCase());
+        const fuera = eo && ed ? eo !== ed : !mismoAire(o, d);
+        if (fuera) {
+          texto = eo
+            ? 'VFR flights must stay inside the ' + eo + ' airspace \u2014 choose a destination airport in the same airspace.'
+            : 'VFR flights must stay inside the origin airspace \u2014 choose a destination airport in the same airspace.';
+        }
       }
     }
     if (flAviso && flAvisoTexto) {
@@ -3630,7 +3670,7 @@ def inicio():
     aero = aeronav()
     yo = str(discord.get("roblox") or "")
     fixos = sorted([n, p[0], p[1]] for n, p in aero["fixes"].items() if n.isalnum())
-    mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE, "fixos": fixos}
+    mapa = {"aeropuertos": aero["nav"], "plan": None, "yo": yo, "aire": SECTORES_AIRE, "sectores": ETIQUETAS_AIRE, "espacios": AIRSPACE_AIRPORTS, "fixos": fixos}
     campos = ("callsign", "avion", "origen", "destino", "nivel")
     if not all(plan.get(c) for c in campos):
         return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL, aviso_fl="")
@@ -3653,8 +3693,13 @@ def inicio():
     if plan["reglas"] == "VFR":
         o = aero["nav"].get(plan["origen"])
         d = aero["nav"].get(plan["destino"])
-        if o and d and not mismo_espacio_aire(o, d):
-            aviso_fl = "VFR flights must stay inside the origin airspace \u2014 choose a destination airport in the same airspace."
+        if o and d and not mismo_espacio_aire(plan["origen"], plan["destino"], o, d):
+            espacio = espacio_de(plan["origen"])
+            aviso_fl = (
+                f"VFR flights must stay inside the {espacio} airspace \u2014 choose a destination airport in the same airspace."
+                if espacio
+                else "VFR flights must stay inside the origin airspace \u2014 choose a destination airport in the same airspace."
+            )
     if aviso_fl:
         return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL, aviso_fl=aviso_fl)
     velocidad = re.sub(r"\D", "", plan.get("velocidad", ""))
