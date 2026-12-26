@@ -1759,7 +1759,7 @@ PAGINA = """
     <ul class="cl-lista">
       <li><b>Our Team</b>New &ldquo;Our Team&rdquo; section on the main page: Isaac (@Aviator9995), Owner and Developer of 24Brief, and sweet_kid, Owner of AeroNav Charts, main partner of 24Brief.</li>
       <li><b>Borderless map + fullscreen</b>The live traffic map is now borderless, and a new button in the map controls puts it in fullscreen to fill your whole screen. Press it again or hit Esc to exit.</li>
-      <li><b>IFR flight level rule</b>The New flight box now warns when an IFR flight level breaks the aeronautical rule: flying east requires an even flight level (FL020, FL040, FL060) and flying west requires an odd one (FL010, FL030, FL050). VFR flights are not affected.</li>
+      <li><b>IFR flight level rule</b>The New flight box now warns when an IFR flight level breaks the aeronautical rule: flying east requires an odd flight level (FL010, FL030, FL050) and flying west requires an even one (FL020, FL040, FL060). VFR flights are not affected.</li>
       <li><b>No briefing with a wrong level</b>If an IFR flight level breaks the rule, Generate briefing is disabled and the briefing cannot be generated until the level is fixed.</li>
       <li><b>24Brief is live</b>24Brief is now available online at two4brief-1o1u.onrender.com, with an updated English landing page on GitHub Pages.</li>
     </ul>
@@ -2462,8 +2462,8 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
         const dx = d[0] - o[0];
         const miles = Math.floor(parseInt(dig.slice(0, 3).padStart(3, '0'), 10) / 10);
         const impar = miles % 2 === 1;
-        if (dx > 0 && impar) texto = 'Flying east IFR requires an even flight level \u2014 for example FL020, FL040 or FL060.';
-        else if (dx < 0 && !impar) texto = 'Flying west IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050.';
+        if (dx > 0 && !impar) texto = 'Flying east IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050.';
+        else if (dx < 0 && impar) texto = 'Flying west IFR requires an even flight level \u2014 for example FL020, FL040 or FL060.';
       }
     }
     if (flAviso && flAvisoTexto) {
@@ -3610,10 +3610,10 @@ def inicio():
         d = aero["nav"].get(plan["destino"])
         if o and d and d[0] != o[0]:
             impar = (int(plan["fl"]) // 10) % 2 == 1
-            if d[0] > o[0] and impar:
-                aviso_fl = "Flying east IFR requires an even flight level \u2014 for example FL020, FL040 or FL060."
-            elif d[0] < o[0] and not impar:
-                aviso_fl = "Flying west IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050."
+            if d[0] > o[0] and not impar:
+                aviso_fl = "Flying east IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050."
+            elif d[0] < o[0] and impar:
+                aviso_fl = "Flying west IFR requires an even flight level \u2014 for example FL020, FL040 or FL060."
     if aviso_fl:
         return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL, aviso_fl=aviso_fl)
     velocidad = re.sub(r"\D", "", plan.get("velocidad", ""))
