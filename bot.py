@@ -346,12 +346,6 @@ def build_roles_embed(guild):
             lines.append(f"• {role.mention} — {description}")
         if lines:
             blocks.append(f"**{heading}:**\n" + "\n".join(lines))
-    others = [
-        role for role in reversed(guild.roles)
-        if role.id != guild.id and not role.managed and role.id not in used
-    ]
-    if others:
-        blocks.append("**Other Roles:**\n" + "\n".join(f"• {role.mention}" for role in others))
     blocks.append("_If you have a question regarding roles, feel free to open a support ticket with `/ticket`._")
     return discord.Embed(title="📜 24Brief Roles 📜", description="\n\n".join(blocks)[:4096], color=COLOR_AMBER)
 
