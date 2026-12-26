@@ -3937,7 +3937,12 @@ def terminos():
 
 @app.route("/healthz")
 def healthz():
-    return jsonify({"ok": True})
+    info = {"ok": True}
+    import sys
+    mod = sys.modules.get("bot")
+    if mod is not None:
+        info["bot"] = dict(getattr(mod, "STATUS", {}) or {})
+    return jsonify(info)
 
 
 def iniciar_bot_discord():

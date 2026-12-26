@@ -196,6 +196,8 @@ class TicketStore:
 
 tickets = TicketStore(TICKETS_PATH)
 
+STATUS = {"connected": False, "user": None, "error": None}
+
 
 def staff_guild():
     guild = bot.get_guild(GUILD_ID) if GUILD_ID else None
@@ -346,6 +348,17 @@ def invalid_images(attachments):
             continue
         bad.append(attachment.filename or "file")
     return bad
+
+
+async def report_modal_error(interaction, exc):
+    text = f"Couldn't open the form: `{str(exc)[:300]}`"
+    try:
+        if interaction.response.is_done():
+            await interaction.followup.send(text, ephemeral=True)
+        else:
+            await interaction.response.send_message(text, ephemeral=True)
+    except Exception:
+        pass
 
 
 def ticket_staff_embed(ticket):
@@ -702,7 +715,11 @@ class TicketReplyButton(discord.ui.Button):
         if str(self.number) not in tickets.data["open"]:
             await interaction.response.send_message(f"Ticket #{self.number:04d} is already closed.", ephemeral=True)
             return
-        await interaction.response.send_modal(TicketReplyModal(self.bot_client, self.number))
+        try:
+            await interaction.response.send_modal(TicketReplyModal(self.bot_client, self.number))
+        except Exception as exc:
+            print("Reply modal open failed:", repr(exc), flush=True)
+            await report_modal_error(interaction, exc)
 
 
 class CloseTicketButton(discord.ui.Button):
@@ -748,11 +765,18 @@ class HubButton(discord.ui.Button):
 
     async def callback(self, interaction):
         if self.action == "suggestion":
-            await interaction.response.send_modal(SuggestionModal(self.bot_client))
+            modal = SuggestionModal(self.bot_client)
         elif self.action == "bug":
-            await interaction.response.send_modal(BugReportModal(self.bot_client))
+            modal = BugReportModal(self.bot_client)
         elif self.action == "ticket":
-            await interaction.response.send_modal(TicketModal(self.bot_client))
+            modal = TicketModal(self.bot_client)
+        else:
+            return
+        try:
+            await interaction.response.send_modal(modal)
+        except Exception as exc:
+            print("Modal open failed:", repr(exc), flush=True)
+            await report_modal_error(interaction, exc)
 
 
 class SupportHub(discord.ui.LayoutView):
@@ -859,10 +883,21 @@ async def handle_user_dm(message):
 
 @bot.event
 async def on_ready():
+    STATUS.update(connected=True, user=str(bot.user), error=None)
     names = ", ".join(g.name for g in bot.guilds) or "no servers yet"
     print(f"24Brief bot online as {bot.user} (servers: {names})", flush=True)
     if not config.get("staff_role_id"):
         print("No staff role set; admins and members with Manage Server receive tickets by DM. Set one with /setstaff.", flush=True)
+
+
+@bot.event
+async def on_resumed():
+    STATUS["connected"] = True
+
+
+@bot.event
+async def on_disconnect():
+    STATUS["connected"] = False
 
 
 @bot.event
@@ -1049,10 +1084,16 @@ async def on_app_command_error(interaction, error):
 def main():
     token = resolve_token()
     if not token:
+        STATUS["error"] = "missing token"
         print("No bot token found.", flush=True)
         print("Run the bot setup or put your token in bot24.json as \"token\", or set DISCORD_BOT_TOKEN.", flush=True)
         sys.exit(1)
-    bot.run(token)
+    try:
+        bot.run(token)
+    except BaseException as exc:
+        STATUS.update(connected=False, error=f"{type(exc).__name__}: {str(exc)[:300]}")
+        print("Discord bot stopped:", repr(exc), flush=True)
+        raise
 
 
 if __name__ == "__main__":
