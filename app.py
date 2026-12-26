@@ -824,6 +824,23 @@ def distancia_nm(a, b):
     return math.hypot(b[0] - a[0], b[1] - a[1]) / STUDS_PER_NM
 
 
+def _cruzan(a, b, c, d):
+    def lado(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    o1, o2 = lado(a, b, c), lado(a, b, d)
+    o3, o4 = lado(c, d, a), lado(c, d, b)
+    return ((o1 > 0 and o2 < 0) or (o1 < 0 and o2 > 0)) and ((o3 > 0 and o4 < 0) or (o3 < 0 and o4 > 0))
+
+
+def mismo_espacio_aire(a, b):
+    for linea in SECTORES_AIRE:
+        for c, d in zip(linea, linea[1:]):
+            if _cruzan(a, b, c, d):
+                return False
+    return True
+
+
 def formato_ete(minutos):
     minutos = int(round(minutos))
     if minutos >= 60:
@@ -1755,10 +1772,11 @@ PAGINA = """
     <button type="button" class="cuenta-x" id="clCerrar" aria-label="Close">&times;</button>
     <span class="cl-kicker">Changelog &middot; pre-release V2</span>
     <h3 id="clTitulo">What's new in 24Brief</h3>
-    <p class="cl-fecha">December 24, 2026</p>
+    <p class="cl-fecha">December 26, 2026</p>
     <ul class="cl-lista">
       <li><b>Our Team</b>New &ldquo;Our Team&rdquo; section on the main page: Isaac (@Aviator9995), Owner and Developer of 24Brief, and sweet_kid, Owner of AeroNav Charts, main partner of 24Brief.</li>
       <li><b>Borderless map + fullscreen</b>The live traffic map is now borderless, and a new button in the map controls puts it in fullscreen to fill your whole screen. Press it again or hit Esc to exit.</li>
+      <li><b>VFR airspace rule</b>VFR flights must stay inside the origin airspace. If the destination airport is outside it, the New flight box warns you and Generate briefing is disabled.</li>
       <li><b>IFR flight level rule</b>The New flight box now warns when an IFR flight level breaks the aeronautical rule: flying east requires an odd flight level (FL010, FL030, FL050) and flying west requires an even one (FL020, FL040, FL060). VFR flights are not affected.</li>
       <li><b>No briefing with a wrong level</b>If an IFR flight level breaks the rule, Generate briefing is disabled and the briefing cannot be generated until the level is fixed.</li>
       <li><b>24Brief is live</b>24Brief is now available online at two4brief-1o1u.onrender.com, with an updated English landing page on GitHub Pages.</li>
@@ -2452,18 +2470,36 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
   const flAviso = document.getElementById('flAviso');
   const flAvisoTexto = document.getElementById('flAvisoTexto');
   const btnGenerar = document.getElementById('btnGenerar');
+  function cruzarAire(a, b, c, d) {
+    function lado(p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); }
+    const o1 = lado(a, b, c), o2 = lado(a, b, d), o3 = lado(c, d, a), o4 = lado(c, d, b);
+    return ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0));
+  }
+  function mismoAire(a, b) {
+    const lineas = MAPA.aire || [];
+    for (let i = 0; i < lineas.length; i++) {
+      for (let j = 1; j < lineas[i].length; j++) {
+        if (cruzarAire(a, b, lineas[i][j - 1], lineas[i][j])) return false;
+      }
+    }
+    return true;
+  }
   function revisarFL() {
     let texto = '';
-    if (fReglas && fReglas.value === 'IFR') {
+    if (fReglas) {
       const o = aeropuertos[String(fOrigen.value || '').trim().toUpperCase()];
       const d = aeropuertos[String(fDestino.value || '').trim().toUpperCase()];
-      const dig = String(fNivel.value || '').replace(/[^0-9]/g, '');
-      if (o && d && dig) {
-        const dx = d[0] - o[0];
-        const miles = Math.floor(parseInt(dig.slice(0, 3).padStart(3, '0'), 10) / 10);
-        const impar = miles % 2 === 1;
-        if (dx > 0 && !impar) texto = 'Flying east IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050.';
-        else if (dx < 0 && impar) texto = 'Flying west IFR requires an even flight level \u2014 for example FL020, FL040 or FL060.';
+      if (fReglas.value === 'IFR') {
+        const dig = String(fNivel.value || '').replace(/[^0-9]/g, '');
+        if (o && d && dig) {
+          const dx = d[0] - o[0];
+          const miles = Math.floor(parseInt(dig.slice(0, 3).padStart(3, '0'), 10) / 10);
+          const impar = miles % 2 === 1;
+          if (dx > 0 && !impar) texto = 'Flying east IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050.';
+          else if (dx < 0 && impar) texto = 'Flying west IFR requires an even flight level \u2014 for example FL020, FL040 or FL060.';
+        }
+      } else if (fReglas.value === 'VFR' && o && d && !mismoAire(o, d)) {
+        texto = 'VFR flights must stay inside the origin airspace \u2014 choose a destination airport in the same airspace.';
       }
     }
     if (flAviso && flAvisoTexto) {
@@ -2473,7 +2509,7 @@ const WORLD = { scale: 0.15068216, ox: 7336.04, oy: 6886.34, width: 14453, heigh
     if (fNivel) fNivel.classList.toggle('fl-mal', !!texto);
     if (btnGenerar) {
       btnGenerar.disabled = !!texto;
-      btnGenerar.title = texto ? 'Fix the flight level to generate the briefing' : '';
+      btnGenerar.title = texto ? 'Fix the highlighted problem to generate the briefing' : '';
     }
   }
   if (fOrigen && fDestino && fNivel && fReglas) {
@@ -3614,6 +3650,11 @@ def inicio():
                 aviso_fl = "Flying east IFR requires an odd flight level \u2014 for example FL010, FL030 or FL050."
             elif d[0] < o[0] and impar:
                 aviso_fl = "Flying west IFR requires an even flight level \u2014 for example FL020, FL040 or FL060."
+    if plan["reglas"] == "VFR":
+        o = aero["nav"].get(plan["origen"])
+        d = aero["nav"].get(plan["destino"])
+        if o and d and not mismo_espacio_aire(o, d):
+            aviso_fl = "VFR flights must stay inside the origin airspace \u2014 choose a destination airport in the same airspace."
     if aviso_fl:
         return render_template_string(PAGINA, plan=None, datos=plan, mapa=mapa, mundo=aero["world"], route_charts=[], discord=discord, avatar=_avatar_discord(discord), yo=yo, drive_url=DRIVE_URL, aviso_fl=aviso_fl)
     velocidad = re.sub(r"\D", "", plan.get("velocidad", ""))
