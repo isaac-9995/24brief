@@ -23,9 +23,7 @@ services:
         value: "1585665293080985670"
       - key: BOT_SUPPORT_CHANNEL_ID
         value: "1585674940345090099"
-      - key: BOT_SUGGESTIONS_CHANNEL_ID
-        value: "1586381874010259577"
-      - key: BOT_BUGS_CHANNEL_ID
-        value: "1586381877621555240"
       - key: BOT_TICKETS_CHANNEL_ID
         value: "1586381878913671179"
+      - key: BOT_RESOURCES
+        value: "Flight Planning,Automatic Routes,OFP / Briefing,Live Traffic Map,Filed Flight Plans,Charts & ATIS,Discord Login,Discord Bot,Other / General"

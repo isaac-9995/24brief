@@ -3,7 +3,6 @@ import os
 import re
 import sys
 from datetime import datetime, timezone
-from typing import Optional
 
 import discord
 from discord import app_commands
@@ -18,6 +17,21 @@ COLOR_AMBER = discord.Color(0xF6BE00)
 COLOR_MAGENTA = discord.Color(0xC2185B)
 COLOR_RED = discord.Color(0xE5484D)
 COLOR_CYAN = discord.Color(0x38BDF8)
+
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
+
+DEFAULT_RESOURCES = (
+    "Flight Planning",
+    "Automatic Routes",
+    "OFP / Briefing",
+    "Live Traffic Map",
+    "Filed Flight Plans",
+    "Charts & ATIS",
+    "Discord Login",
+    "Discord Bot",
+    "Other / General",
+)
 
 
 def _load_discord_json():
@@ -48,7 +62,8 @@ DEFAULT_CONFIG = {
     "app_id": None,
     "guild_id": None,
     "staff_role_id": None,
-    "channels": {"support": None, "suggestions": None, "bugs": None, "tickets": None},
+    "resources": list(DEFAULT_RESOURCES),
+    "channels": {"support": None, "tickets": None},
 }
 
 
@@ -68,6 +83,11 @@ def load_config():
             for key in cfg["channels"]:
                 if ch.get(key):
                     cfg["channels"][key] = _to_int(ch[key]) or None
+            res = d.get("resources")
+            if isinstance(res, list):
+                items = [str(r).strip()[:100] for r in res if str(r).strip()]
+                if items:
+                    cfg["resources"] = items[:25]
     except Exception:
         pass
     env = os.environ
@@ -85,13 +105,16 @@ def load_config():
         cfg["staff_role_id"] = staff_role_id
     for key, env_name in (
         ("support", "BOT_SUPPORT_CHANNEL_ID"),
-        ("suggestions", "BOT_SUGGESTIONS_CHANNEL_ID"),
-        ("bugs", "BOT_BUGS_CHANNEL_ID"),
         ("tickets", "BOT_TICKETS_CHANNEL_ID"),
     ):
         channel_id = _to_int(env.get(env_name))
         if channel_id:
             cfg["channels"][key] = channel_id
+    resources = (env.get("BOT_RESOURCES") or "").strip()
+    if resources:
+        items = [p.strip()[:100] for p in resources.split(",") if p.strip()]
+        if items:
+            cfg["resources"] = items[:25]
     return cfg
 
 
@@ -305,103 +328,228 @@ def ticket_header_embed(ticket, status_text):
     return embed
 
 
-async def submit_suggestion(interaction, title, details):
+def resource_options():
+    names = config.get("resources") or DEFAULT_RESOURCES
+    options = []
+    for name in names[:25]:
+        label = str(name).strip()[:100]
+        if label:
+            options.append(discord.SelectOption(label=label, value=label))
+    return options or [discord.SelectOption(label="Other / General", value="Other / General")]
+
+
+def invalid_images(attachments):
+    bad = []
+    for attachment in attachments:
+        name = (attachment.filename or "").lower()
+        if name.endswith(IMAGE_EXTS):
+            continue
+        if (attachment.content_type or "").lower() in IMAGE_TYPES:
+            continue
+        bad.append(attachment.filename or "file")
+    return bad
+
+
+async def attach_files(attachments):
+    files = []
+    for attachment in attachments:
+        try:
+            files.append(await attachment.to_file())
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            continue
+    return files
+
+
+async def send_report(channel, embed, attachments):
+    files = await attach_files(attachments)
+    try:
+        if files:
+            return await channel.send(embed=embed, files=files)
+        return await channel.send(embed=embed)
+    except discord.Forbidden:
+        return None
+    except discord.HTTPException:
+        if not files:
+            return None
+        links = "\n".join(f"[{a.filename}]({a.url})" for a in attachments)
+        embed.add_field(name="Pictures", value=links[:1024], inline=False)
+        try:
+            return await channel.send(embed=embed)
+        except discord.HTTPException:
+            return None
+
+
+async def submit_suggestion(interaction, title, resource, details, ref_images, concept_images):
     title = str(title or "").strip()[:100] or "Suggestion"
+    resource = str(resource or "").strip()[:100] or "Other / General"
     details = str(details or "").strip()[:1000] or "-"
-    channel = await configured_channel("suggestions", ("support",))
+    ref_images = list(ref_images or [])
+    concept_images = list(concept_images or [])
+    if not ref_images:
+        await interaction.followup.send("Please attach at least one reference picture (PNG, JPG, WEBP or GIF).", ephemeral=True)
+        return
+    if invalid_images(ref_images + concept_images):
+        await interaction.followup.send("Pictures must be **PNG, JPG, WEBP or GIF** images. Please open the form again with valid pictures.", ephemeral=True)
+        return
+    channel = await configured_channel("tickets")
     if channel is None:
         await interaction.followup.send("Suggestions are not configured yet. An admin needs to run `/setup`.", ephemeral=True)
         return
-    embed = discord.Embed(title=title, description=details, color=COLOR_MAGENTA, timestamp=datetime.now(timezone.utc))
+    embed = discord.Embed(title=f"Suggestion · {title}", description=details, color=COLOR_MAGENTA, timestamp=datetime.now(timezone.utc))
     embed.set_author(name=str(interaction.user.display_name), icon_url=interaction.user.display_avatar.url)
+    embed.add_field(name="Resource", value=resource, inline=True)
+    embed.add_field(name="Submitted by", value=f"<@{interaction.user.id}>", inline=True)
+    embed.add_field(name="Reference Pictures", value="\n".join(a.filename or "image" for a in ref_images)[:1024], inline=False)
+    if concept_images:
+        embed.add_field(name="Visual Concept", value="\n".join(a.filename or "image" for a in concept_images)[:1024], inline=False)
     embed.set_footer(text="Suggestion · 24Brief")
-    try:
-        posted = await channel.send(embed=embed)
-    except (discord.Forbidden, discord.HTTPException):
-        await interaction.followup.send(f"I don't have permission to post in <#{channel.id}>.", ephemeral=True)
+    posted = await send_report(channel, embed, ref_images + concept_images)
+    if posted is None:
+        await interaction.followup.send(f"I couldn't deliver your suggestion to the staff channel (<#{channel.id}>). Check my permissions there and try again.", ephemeral=True)
         return
     receipt = discord.Embed(
         title="Suggestion received",
-        description=f"**{title}**\n{details}\n\n[View in server]({posted.jump_url})",
+        description=f"**{title}**\n\nResource: {resource}\n\n{details}",
         color=COLOR_MAGENTA,
         timestamp=datetime.now(timezone.utc),
     )
+    receipt.add_field(name="Pictures", value=f"{len(ref_images) + len(concept_images)} attached", inline=True)
     receipt.set_footer(text="24Brief Support")
     sent = await send_dm(interaction.user, embed=receipt)
     extra = "" if sent else " I couldn't DM you the receipt — enable Direct Messages from server members."
-    await interaction.followup.send(f"Thanks! Your suggestion was posted.{extra}", ephemeral=True)
+    await interaction.followup.send(f"Thanks! Your suggestion was sent to the 24Brief team.{extra}", ephemeral=True)
 
 
 class SuggestionModal(discord.ui.Modal):
     def __init__(self, bot_client):
         super().__init__(title="Submit a Suggestion", timeout=600)
         self.bot_client = bot_client
-        self.title_field = discord.ui.Label(text="Title", component=discord.ui.TextInput(max_length=100))
-        self.detail_field = discord.ui.Label(text="Describe your suggestion", component=discord.ui.TextInput(style=discord.TextStyle.paragraph, max_length=1000))
-        self.add_item(self.title_field)
-        self.add_item(self.detail_field)
+        self.title_field = discord.ui.Label(
+            text="Suggestion Title",
+            description="A short, clear title for your feature idea.",
+            component=discord.ui.TextInput(max_length=100),
+        )
+        self.resource_field = discord.ui.Label(
+            text="Resource",
+            description="Select the single 24Brief service this suggestion is for.",
+            component=discord.ui.Select(placeholder="Choose one resource...", options=resource_options()),
+        )
+        self.detail_field = discord.ui.Label(
+            text="Your Suggestion",
+            description="Describe your idea and how it improves the experience.",
+            component=discord.ui.TextInput(style=discord.TextStyle.paragraph, max_length=1000),
+        )
+        self.ref_field = discord.ui.Label(
+            text="Reference Picture (Mandatory)",
+            description="Attach 1 to 3 reference images for your suggestion (PNG, JPG, WEBP, GIF).",
+            component=discord.ui.FileUpload(required=True, min_values=1, max_values=3),
+        )
+        self.concept_field = discord.ui.Label(
+            text="Visual Concept / Drawn Feature (Optional)",
+            description="Optional mockup, sketch, or visual drawing of the feature.",
+            component=discord.ui.FileUpload(required=False, min_values=0, max_values=2),
+        )
+        for item in (self.title_field, self.resource_field, self.detail_field, self.ref_field, self.concept_field):
+            self.add_item(item)
 
     async def on_submit(self, interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        await submit_suggestion(interaction, self.title_field.component.value, self.detail_field.component.value)
+        values = self.resource_field.component.values
+        await submit_suggestion(
+            interaction,
+            self.title_field.component.value,
+            values[0] if values else "Other / General",
+            self.detail_field.component.value,
+            self.ref_field.component.values,
+            self.concept_field.component.values,
+        )
 
 
-async def submit_bug_report(interaction, title, steps, env, shot):
-    title = str(title or "").strip()[:100] or "Bug report"
+async def submit_bug_report(interaction, resource, user_agent, issue, steps, screenshots):
+    resource = str(resource or "").strip()[:100] or "Other / General"
+    user_agent = str(user_agent or "").strip()[:400] or "-"
+    issue = str(issue or "").strip()[:1000] or "-"
     steps = str(steps or "").strip()[:1000] or "-"
-    env = str(env or "").strip()[:100] or "-"
-    shot = str(shot or "").strip()[:400]
-    channel = await configured_channel("bugs", ("suggestions", "support"))
+    screenshots = list(screenshots or [])
+    if not screenshots:
+        await interaction.followup.send("Please attach at least one screenshot (PNG, JPG, WEBP or GIF).", ephemeral=True)
+        return
+    if invalid_images(screenshots):
+        await interaction.followup.send("Screenshots must be **PNG, JPG, WEBP or GIF** images. Please open the form again with valid pictures.", ephemeral=True)
+        return
+    channel = await configured_channel("tickets")
     if channel is None:
         await interaction.followup.send("Bug reports are not configured yet. An admin needs to run `/setup`.", ephemeral=True)
         return
-    embed = discord.Embed(title=f"Bug Report · {title}", color=COLOR_RED, timestamp=datetime.now(timezone.utc))
+    embed = discord.Embed(title=f"Bug Report · {resource}", color=COLOR_RED, timestamp=datetime.now(timezone.utc))
     embed.set_author(name=str(interaction.user.display_name), icon_url=interaction.user.display_avatar.url)
-    embed.add_field(name="Steps to reproduce", value=steps, inline=False)
-    embed.add_field(name="Browser and device", value=env, inline=False)
-    if shot:
-        embed.add_field(name="Screenshot", value=shot[:1024], inline=False)
-        if shot.lower().split("?")[0].endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
-            embed.set_image(url=shot)
+    embed.add_field(name="Resource", value=resource, inline=True)
+    embed.add_field(name="Submitted by", value=f"<@{interaction.user.id}>", inline=True)
+    embed.add_field(name="User Agent", value=user_agent[:1024], inline=False)
+    embed.add_field(name="The Issue", value=issue[:1024], inline=False)
+    embed.add_field(name="Steps to Reproduce", value=steps[:1024], inline=False)
+    embed.add_field(name="Screenshots", value="\n".join(a.filename or "image" for a in screenshots)[:1024], inline=False)
     embed.set_footer(text="Bug Report · 24Brief")
-    try:
-        posted = await channel.send(embed=embed)
-    except (discord.Forbidden, discord.HTTPException):
-        await interaction.followup.send(f"I don't have permission to post in <#{channel.id}>.", ephemeral=True)
+    posted = await send_report(channel, embed, screenshots)
+    if posted is None:
+        await interaction.followup.send(f"I couldn't deliver your bug report to the staff channel (<#{channel.id}>). Check my permissions there and try again.", ephemeral=True)
         return
     receipt = discord.Embed(
         title="Bug report received",
-        description=f"**{title}**\n\nSteps: {steps}\n\nBrowser: {env}\n\n[View in server]({posted.jump_url})",
+        description=f"**{resource}**\n\n{issue}",
         color=COLOR_RED,
         timestamp=datetime.now(timezone.utc),
     )
+    receipt.add_field(name="Steps to Reproduce", value=steps[:1024], inline=False)
+    receipt.add_field(name="Screenshots", value=f"{len(screenshots)} attached", inline=True)
     receipt.set_footer(text="24Brief Support")
     sent = await send_dm(interaction.user, embed=receipt)
     extra = "" if sent else " I couldn't DM you the receipt — enable Direct Messages from server members."
-    await interaction.followup.send(f"Thanks! Your bug report was posted.{extra}", ephemeral=True)
+    await interaction.followup.send(f"Thanks! Your bug report was sent to the 24Brief team.{extra}", ephemeral=True)
 
 
 class BugReportModal(discord.ui.Modal):
     def __init__(self, bot_client):
-        super().__init__(title="Report a Bug", timeout=600)
+        super().__init__(title="Submit a Bug Report", timeout=600)
         self.bot_client = bot_client
-        self.title_field = discord.ui.Label(text="What went wrong?", component=discord.ui.TextInput(max_length=100))
-        self.steps_field = discord.ui.Label(text="Steps to reproduce", component=discord.ui.TextInput(style=discord.TextStyle.paragraph, max_length=1000))
-        self.env_field = discord.ui.Label(text="Browser and device", component=discord.ui.TextInput(max_length=100))
-        self.shot_field = discord.ui.Label(text="Screenshot link (optional)", component=discord.ui.TextInput(max_length=400, required=False))
-        self.add_item(self.title_field)
-        self.add_item(self.steps_field)
-        self.add_item(self.env_field)
-        self.add_item(self.shot_field)
+        self.resource_field = discord.ui.Label(
+            text="Resource",
+            description="Select the single 24Brief service affected by this bug.",
+            component=discord.ui.Select(placeholder="Choose one resource...", options=resource_options()),
+        )
+        self.agent_field = discord.ui.Label(
+            text="User Agent",
+            description="Open whatismybrowser.com/detect/what-is-my-user-agent or run navigator.userAgent in F12 Console.",
+            component=discord.ui.TextInput(max_length=400),
+        )
+        self.issue_field = discord.ui.Label(
+            text="The Issue",
+            description="Start with a brief summary on line 1, then explain what happened vs. expected.",
+            component=discord.ui.TextInput(style=discord.TextStyle.paragraph, max_length=1000),
+        )
+        self.steps_field = discord.ui.Label(
+            text="Steps to Reproduce",
+            description="Exact steps our developers can follow to reproduce this issue.",
+            component=discord.ui.TextInput(style=discord.TextStyle.paragraph, max_length=1000),
+        )
+        self.shot_field = discord.ui.Label(
+            text="Screenshot / Picture (Mandatory)",
+            description="Attach 1 to 3 screenshots showing the bug (PNG, JPG, WEBP, GIF).",
+            component=discord.ui.FileUpload(required=True, min_values=1, max_values=3),
+        )
+        for item in (self.resource_field, self.agent_field, self.issue_field, self.steps_field, self.shot_field):
+            self.add_item(item)
 
     async def on_submit(self, interaction):
         await interaction.response.defer(ephemeral=True, thinking=True)
+        values = self.resource_field.component.values
         await submit_bug_report(
             interaction,
-            self.title_field.component.value,
+            values[0] if values else "Other / General",
+            self.agent_field.component.value,
+            self.issue_field.component.value,
             self.steps_field.component.value,
-            self.env_field.component.value,
-            self.shot_field.component.value,
+            self.shot_field.component.values,
         )
 
 
@@ -706,7 +854,7 @@ async def on_message(message):
     await bot.process_commands(message)
 
 
-@bot.hybrid_command(name="setup", description="Post the support hub in this channel and create the support channels.")
+@bot.hybrid_command(name="setup", description="Post the support hub in this channel and create the staff channel.")
 @commands.guild_only()
 @commands.has_permissions(manage_guild=True)
 async def setup_cmd(ctx):
@@ -752,9 +900,7 @@ async def setup_cmd(ctx):
         save_config()
         return created
 
-    await ensure_channel("suggestions", "suggestions", "Member suggestions submitted through the 24Brief support hub.")
-    await ensure_channel("bug-reports", "bugs", "Bug reports submitted through the 24Brief support hub.")
-    await ensure_channel("tickets", "tickets", "Private staff ticket threads created by the 24Brief bot.", private_staff=True)
+    await ensure_channel("tickets", "tickets", "Private staff channel for support tickets, suggestions and bug reports.", private_staff=True)
 
     if ctx.message is not None:
         try:
@@ -763,7 +909,7 @@ async def setup_cmd(ctx):
             pass
 
     lines = [f"24Brief support hub posted in <#{ctx.channel.id}>."]
-    for key in ("suggestions", "bugs", "tickets"):
+    for key in ("tickets",):
         channel_id = config["channels"].get(key)
         if channel_id:
             lines.append(f"- {key}: <#{channel_id}>")
@@ -803,11 +949,11 @@ async def setstaff_cmd(ctx, role: discord.Role):
 @bot.hybrid_command(name="setchannel", description="Choose which channel the bot uses for a support feature.")
 @commands.guild_only()
 @commands.has_permissions(manage_guild=True)
-@app_commands.describe(target="Which feature: support, suggestions, bugs or tickets", channel="The text channel to use")
+@app_commands.describe(target="Which feature: support or tickets", channel="The text channel to use")
 async def setchannel_cmd(ctx, target: str, channel: discord.TextChannel):
-    key = {"support": "support", "suggestions": "suggestions", "bugs": "bugs", "bug-reports": "bugs", "tickets": "tickets"}.get(str(target).lower())
+    key = {"support": "support", "tickets": "tickets"}.get(str(target).lower())
     if key is None:
-        await ctx.send("Usage: `/setchannel target:<support|suggestions|bugs|tickets> channel:#channel`", ephemeral=ctx.interaction is not None)
+        await ctx.send("Usage: `/setchannel target:<support|tickets> channel:#channel`", ephemeral=ctx.interaction is not None)
         return
     config["channels"][key] = channel.id
     save_config()
@@ -863,24 +1009,14 @@ for _name in ("setup", "setstaff", "setchannel"):
         _cmd.default_permissions = discord.Permissions(manage_guild=True)
 
 
-@app_commands.describe(title="Short title for your suggestion", details="Describe the feature or improvement you want")
-@bot.tree.command(name="suggestion", description="Send a suggestion to the 24Brief developers.")
-async def suggestion_cmd(interaction: discord.Interaction, title: app_commands.Range[str, 1, 100], details: app_commands.Range[str, 1, 1000]):
-    await interaction.response.defer(ephemeral=True, thinking=True)
-    await submit_suggestion(interaction, title, details)
+@bot.tree.command(name="suggestion", description="Open the suggestion form for the 24Brief developers.")
+async def suggestion_cmd(interaction: discord.Interaction):
+    await interaction.response.send_modal(SuggestionModal(bot))
 
 
-@app_commands.describe(title="What went wrong?", steps="Steps to reproduce the bug", device="Browser and device you used", screenshot="Optional link to a screenshot")
-@bot.tree.command(name="bugreport", description="Report a bug in 24Brief.")
-async def bugreport_cmd(
-    interaction: discord.Interaction,
-    title: app_commands.Range[str, 1, 100],
-    steps: app_commands.Range[str, 1, 1000],
-    device: app_commands.Range[str, 1, 100],
-    screenshot: Optional[str] = None,
-):
-    await interaction.response.defer(ephemeral=True, thinking=True)
-    await submit_bug_report(interaction, title, steps, device, screenshot or "")
+@bot.tree.command(name="bugreport", description="Open the bug report form for 24Brief.")
+async def bugreport_cmd(interaction: discord.Interaction):
+    await interaction.response.send_modal(BugReportModal(bot))
 
 
 @app_commands.describe(subject="Short summary of your issue", issue="Describe your issue in detail")
@@ -900,8 +1036,8 @@ async def help_cmd(interaction: discord.Interaction):
     embed.add_field(
         name="Everyone",
         value=(
-            "`/suggestion` — submit a suggestion to the developers\n"
-            "`/bugreport` — report a bug with steps, browser/device and an optional screenshot link\n"
+            "`/suggestion` — open the suggestion form for the developers\n"
+            "`/bugreport` — open the bug report form with your browser details, steps and screenshots\n"
             "`/ticket` — open a private support ticket; staff reply in your DMs with the bot\n"
             "`/help` — show this command list"
         ),
@@ -918,9 +1054,9 @@ async def help_cmd(interaction: discord.Interaction):
     embed.add_field(
         name="Admins",
         value=(
-            "`/setup` — post the support hub in the current channel and create the support channels\n"
-            "`/setstaff role` — pick the staff role for tickets\n"
-            "`/setchannel target channel` — choose the support, suggestions, bugs or tickets channel"
+            "`/setup` — post the support hub in the current channel and create the staff channel\n"
+            "`/setstaff role` — pick the staff role for tickets and reports\n"
+            "`/setchannel target channel` — choose the support or tickets channel"
         ),
         inline=False,
     )
