@@ -21,9 +21,7 @@ services:
         sync: false
       - key: BOT_GUILD_ID
         value: "1585665293080985670"
-      - key: BOT_SUPPORT_CHANNEL_ID
-        value: "1585674940345090099"
-      - key: BOT_TICKETS_CHANNEL_ID
-        value: "1586381878913671179"
+      - key: BOT_STAFF_ROLE_ID
+        sync: false
       - key: BOT_RESOURCES
         value: "Flight Planning,Automatic Routes,OFP / Briefing,Live Traffic Map,Filed Flight Plans,Charts & ATIS,Discord Login,Discord Bot,Other / General"
