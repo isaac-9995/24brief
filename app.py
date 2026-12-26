@@ -1804,7 +1804,7 @@ PAGINA = """
       <li><b>Borderless map + fullscreen</b>The live traffic map is now borderless, and a new button in the map controls puts it in fullscreen to fill your whole screen. Press it again or hit Esc to exit.</li>
       <li><b>VFR airspace rule</b>VFR flights must stay inside the origin airspace: Rockford, Cyprus, Izolirani, Orenji, Perth, Saint Barth, Grindavik or Sauthemptona. If the destination airport is outside it, the New flight box warns you and Generate briefing is disabled. Map airspace boundaries now use these ATC24 names too.</li>
       <li><b>IFR flight level rule</b>The New flight box now warns when an IFR flight level breaks the aeronautical rule: flying east requires an odd flight level (FL010, FL030, FL050) and flying west requires an even one (FL020, FL040, FL060). VFR flights are not affected.</li>
-      <li><b>No briefing with a wrong level</b>If an IFR flight level breaks the rule, Generate briefing is disabled and the briefing cannot be generated until the level is fixed.</li>
+      <li><b>No briefing when a rule is broken</b>If an IFR flight level or a VFR destination breaks the rule, Generate briefing is disabled and the briefing cannot be generated until it is fixed.</li>
       <li><b>24Brief is live</b>24Brief is now available online at two4brief-1o1u.onrender.com, with an updated English landing page on GitHub Pages.</li>
     </ul>
     <div class="cl-pie"><button type="button" class="pill amber" id="clOk">Got it</button></div>
