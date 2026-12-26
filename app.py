@@ -3940,9 +3940,23 @@ def healthz():
     return jsonify({"ok": True})
 
 
+def iniciar_bot_discord():
+    try:
+        import bot as discord_bot
+    except Exception as exc:
+        print("Discord bot not started:", exc, flush=True)
+        return
+    if not discord_bot.resolve_token():
+        print("Discord bot not started: missing DISCORD_BOT_TOKEN", flush=True)
+        return
+    threading.Thread(target=discord_bot.main, name="discord-bot", daemon=True).start()
+
+
 if __name__ == "__main__":
     _ws24_asegurar()
     threading.Thread(target=aeronav, daemon=True).start()
+    if os.environ.get("RUN_DISCORD_BOT", "").strip().lower() in ("1", "true", "yes"):
+        iniciar_bot_discord()
     puerto = int(os.environ.get("PORT", "5000"))
     try:
         from waitress import serve

@@ -1,6 +1,8 @@
 discord.json
 planes24.json
 drive24.json
+bot24.json
+tickets24.json
 .env
 
 __pycache__/

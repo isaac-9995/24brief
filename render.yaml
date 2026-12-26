@@ -15,3 +15,17 @@ services:
         value: 919656909563371600
       - key: DISCORD_REDIRECT_URI
         value: https://two4brief-1o1u.onrender.com/callback
+      - key: RUN_DISCORD_BOT
+        value: "1"
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: BOT_GUILD_ID
+        value: "1585665293080985670"
+      - key: BOT_SUPPORT_CHANNEL_ID
+        value: "1585674940345090099"
+      - key: BOT_SUGGESTIONS_CHANNEL_ID
+        value: "1586381874010259577"
+      - key: BOT_BUGS_CHANNEL_ID
+        value: "1586381877621555240"
+      - key: BOT_TICKETS_CHANNEL_ID
+        value: "1586381878913671179"
