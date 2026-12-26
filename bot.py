@@ -33,6 +33,8 @@ DEFAULT_RESOURCES = (
     "Other / General",
 )
 
+SUGGESTION_RESOURCES = ("24Brief", "24Stats")
+
 
 def _load_discord_json():
     try:
@@ -330,6 +332,10 @@ def resource_options():
     return options or [discord.SelectOption(label="Other / General", value="Other / General")]
 
 
+def suggestion_resource_options():
+    return [discord.SelectOption(label=name, value=name) for name in SUGGESTION_RESOURCES]
+
+
 def invalid_images(attachments):
     bad = []
     for attachment in attachments:
@@ -362,7 +368,7 @@ def ticket_staff_embed(ticket):
 
 async def submit_suggestion(interaction, title, resource, details, ref_images, concept_images):
     title = str(title or "").strip()[:100] or "Suggestion"
-    resource = str(resource or "").strip()[:100] or "Other / General"
+    resource = str(resource or "").strip()[:100] or "24Brief"
     details = str(details or "").strip()[:1000] or "-"
     ref_images = list(ref_images or [])
     concept_images = list(concept_images or [])
@@ -409,7 +415,7 @@ class SuggestionModal(discord.ui.Modal):
         self.resource_field = discord.ui.Label(
             text="Resource",
             description="Select the single 24Brief service this suggestion is for.",
-            component=discord.ui.Select(placeholder="Choose one resource...", options=resource_options()),
+            component=discord.ui.Select(placeholder="Choose one resource...", options=suggestion_resource_options()),
         )
         self.detail_field = discord.ui.Label(
             text="Your Suggestion",
@@ -435,7 +441,7 @@ class SuggestionModal(discord.ui.Modal):
         await submit_suggestion(
             interaction,
             self.title_field.component.value,
-            values[0] if values else "Other / General",
+            values[0] if values else "24Brief",
             self.detail_field.component.value,
             self.ref_field.component.values,
             self.concept_field.component.values,
