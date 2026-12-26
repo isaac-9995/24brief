@@ -21,19 +21,7 @@ COLOR_CYAN = discord.Color(0x38BDF8)
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
 
-DEFAULT_RESOURCES = (
-    "Flight Planning",
-    "Automatic Routes",
-    "OFP / Briefing",
-    "Live Traffic Map",
-    "Filed Flight Plans",
-    "Charts & ATIS",
-    "Discord Login",
-    "Discord Bot",
-    "Other / General",
-)
-
-SUGGESTION_RESOURCES = ("24Brief", "24Stats")
+SUPPORT_RESOURCES = ("24Brief", "24Stats")
 
 
 def _load_discord_json():
@@ -64,7 +52,6 @@ DEFAULT_CONFIG = {
     "app_id": None,
     "guild_id": None,
     "staff_role_id": None,
-    "resources": list(DEFAULT_RESOURCES),
 }
 
 
@@ -80,11 +67,6 @@ def load_config():
             for key in ("guild_id", "staff_role_id"):
                 if d.get(key):
                     cfg[key] = _to_int(d[key]) or None
-            res = d.get("resources")
-            if isinstance(res, list):
-                items = [str(r).strip()[:100] for r in res if str(r).strip()]
-                if items:
-                    cfg["resources"] = items[:25]
     except Exception:
         pass
     env = os.environ
@@ -100,11 +82,6 @@ def load_config():
     staff_role_id = _to_int(env.get("BOT_STAFF_ROLE_ID"))
     if staff_role_id:
         cfg["staff_role_id"] = staff_role_id
-    resources = (env.get("BOT_RESOURCES") or "").strip()
-    if resources:
-        items = [p.strip()[:100] for p in resources.split(",") if p.strip()]
-        if items:
-            cfg["resources"] = items[:25]
     return cfg
 
 
@@ -325,17 +302,7 @@ async def deliver_to_staff(embed, attachments=(), view=None):
 
 
 def resource_options():
-    names = config.get("resources") or DEFAULT_RESOURCES
-    options = []
-    for name in names[:25]:
-        label = str(name).strip()[:100]
-        if label:
-            options.append(discord.SelectOption(label=label, value=label))
-    return options or [discord.SelectOption(label="Other / General", value="Other / General")]
-
-
-def suggestion_resource_options():
-    return [discord.SelectOption(label=name, value=name) for name in SUGGESTION_RESOURCES]
+    return [discord.SelectOption(label=name, value=name) for name in SUPPORT_RESOURCES]
 
 
 def invalid_images(attachments):
@@ -428,7 +395,7 @@ class SuggestionModal(discord.ui.Modal):
         self.resource_field = discord.ui.Label(
             text="Resource",
             description="Select the single 24Brief service this suggestion is for.",
-            component=discord.ui.Select(placeholder="Choose one resource...", options=suggestion_resource_options()),
+            component=discord.ui.Select(placeholder="Choose one resource...", options=resource_options()),
         )
         self.detail_field = discord.ui.Label(
             text="Your Suggestion",
@@ -462,7 +429,7 @@ class SuggestionModal(discord.ui.Modal):
 
 
 async def submit_bug_report(interaction, resource, user_agent, issue, steps, screenshots):
-    resource = str(resource or "").strip()[:100] or "Other / General"
+    resource = str(resource or "").strip()[:100] or "24Brief"
     user_agent = str(user_agent or "").strip()[:400] or "-"
     issue = str(issue or "").strip()[:1000] or "-"
     steps = str(steps or "").strip()[:1000] or "-"
@@ -537,7 +504,7 @@ class BugReportModal(discord.ui.Modal):
         values = self.resource_field.component.values
         await submit_bug_report(
             interaction,
-            values[0] if values else "Other / General",
+            values[0] if values else "24Brief",
             self.agent_field.component.value,
             self.issue_field.component.value,
             self.steps_field.component.value,
@@ -598,7 +565,7 @@ class TicketModal(discord.ui.Modal):
         values = self.category_field.component.values
         await open_ticket_flow(
             interaction,
-            values[0] if values else "Other / General",
+            values[0] if values else "24Brief",
             self.subject_field.component.value,
             self.issue_field.component.value,
             self.image_field.component.values,
@@ -618,7 +585,7 @@ async def open_ticket_flow(interaction, category, subject, issue, images=()):
     if images and invalid_images(images):
         await interaction.followup.send("Supporting images must be **PNG, JPG, WEBP or GIF** images. Please open the form again with valid pictures.", ephemeral=True)
         return
-    category = str(category or "").strip()[:100] or "Other / General"
+    category = str(category or "").strip()[:100] or "24Brief"
     subject = str(subject or "").strip()[:100] or "Support request"
     issue = str(issue or "").strip()[:1000] or "-"
     number = tickets.next_number()
