@@ -309,9 +309,9 @@ ROLE_GUIDE = (
     (
         "Development Team Roles",
         (
-            ("Isaac", "Creator and main developer of 24Brief; leads development, builds core features, and decides what gets added. Don't ping if there's an issue."),
-            ("Sweet_Kid", "Developer of 24Brief; helps build features and fix bugs."),
-            ("Awdev", "Developer of 24Brief; helps build features and fix bugs."),
+            ("Isaac", "Creator and main developer of 24Brief; leads development, builds core features, and decides what gets added."),
+            ("Sweet_Kid", "Owner of AeroNav, the main partner of 24Brief; provides the charts that power 24Brief."),
+            ("Awdev", "Host and second developer of 24Brief; runs the servers, ships features and fixes bugs."),
             ("Assistant Developers", "Newer members of the development team who are on trial or are getting used to 24Brief's code."),
         ),
     ),
@@ -346,7 +346,6 @@ def build_roles_embed(guild):
             lines.append(f"• {role.mention} — {description}")
         if lines:
             blocks.append(f"**{heading}:**\n" + "\n".join(lines))
-    blocks.append("_If you have a question regarding roles, feel free to open a support ticket with `/ticket`._")
     return discord.Embed(title="📜 24Brief Roles 📜", description="\n\n".join(blocks)[:4096], color=COLOR_AMBER)
 
 
