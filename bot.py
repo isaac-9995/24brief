@@ -305,6 +305,57 @@ def resource_options():
     return [discord.SelectOption(label=name, value=name) for name in SUPPORT_RESOURCES]
 
 
+ROLE_GUIDE = (
+    (
+        "Development Team Roles",
+        (
+            ("Isaac", "Creator and main developer of 24Brief; leads development, builds core features, and decides what gets added. Don't ping if there's an issue."),
+            ("Sweet_Kid", "Developer of 24Brief; helps build features and fix bugs."),
+            ("Awdev", "Developer of 24Brief; helps build features and fix bugs."),
+            ("Assistant Developers", "Newer members of the development team who are on trial or are getting used to 24Brief's code."),
+        ),
+    ),
+    (
+        "Staff Team Roles",
+        (
+            ("Admin miau", "The people in charge of the server and all its workings."),
+            ("Mod", "Moderators capable of dishing out consequences if something bad happens."),
+            ("ATC24 Staff", "Staff members from ATC24 who are not to be pinged in any scenario."),
+        ),
+    ),
+    (
+        "General Member Roles",
+        (
+            ("Testers", "Help test out new 24Brief features and updates before release."),
+        ),
+    ),
+)
+
+
+def build_roles_embed(guild):
+    by_name = {role.name.lower(): role for role in guild.roles}
+    used = set()
+    blocks = []
+    for heading, entries in ROLE_GUIDE:
+        lines = []
+        for name, description in entries:
+            role = by_name.get(name.lower())
+            if role is None or role.id in used:
+                continue
+            used.add(role.id)
+            lines.append(f"• {role.mention} — {description}")
+        if lines:
+            blocks.append(f"**{heading}:**\n" + "\n".join(lines))
+    others = [
+        role for role in reversed(guild.roles)
+        if role.id != guild.id and not role.managed and role.id not in used
+    ]
+    if others:
+        blocks.append("**Other Roles:**\n" + "\n".join(f"• {role.mention}" for role in others))
+    blocks.append("_If you have a question regarding roles, feel free to open a support ticket with `/ticket`._")
+    return discord.Embed(title="📜 24Brief Roles 📜", description="\n\n".join(blocks)[:4096], color=COLOR_AMBER)
+
+
 def invalid_images(attachments):
     bad = []
     for attachment in attachments:
@@ -971,7 +1022,37 @@ async def close_cmd(ctx, number: int, reason: str = ""):
             pass
 
 
-for _name in ("setup", "setstaff"):
+@bot.hybrid_command(name="roles", description="Post the 24Brief roles guide in this channel.")
+@commands.guild_only()
+@commands.has_permissions(manage_guild=True)
+async def roles_cmd(ctx):
+    if ctx.interaction is not None and not ctx.interaction.response.is_done():
+        await ctx.interaction.response.defer(ephemeral=True, thinking=True)
+    posted = True
+    try:
+        await ctx.channel.send(embed=build_roles_embed(ctx.guild))
+    except (discord.Forbidden, discord.HTTPException):
+        posted = False
+    if ctx.message is not None:
+        try:
+            await ctx.message.delete()
+        except Exception:
+            pass
+    text = (
+        f"Roles guide posted in <#{ctx.channel.id}>."
+        if posted
+        else "Couldn't post the roles guide here (missing Send Messages or Embed Links permission)."
+    )
+    try:
+        if ctx.interaction is not None:
+            await ctx.send(text, ephemeral=True)
+        else:
+            await ctx.send(text, delete_after=15)
+    except Exception:
+        pass
+
+
+for _name in ("setup", "setstaff", "roles"):
     _cmd = bot.tree.get_command(_name)
     if _cmd is not None:
         _cmd.default_permissions = discord.Permissions(manage_guild=True)
@@ -1022,6 +1103,7 @@ async def help_cmd(interaction: discord.Interaction):
         name="Admins",
         value=(
             "`/setup` — post the support hub in the current channel\n"
+            "`/roles` — post the roles guide in the current channel\n"
             "`/setstaff role` — pick the staff role that receives tickets and reports by DM"
         ),
         inline=False,
