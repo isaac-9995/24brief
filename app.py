@@ -3520,6 +3520,7 @@ def callback():
     if not codigo or not esperado or not secrets.compare_digest(estado, esperado):
         return render_template_string(LOGIN, listo=False, error="Invalid or expired sign-in attempt. Please try again.", redirect="", discord=None), 400
     destino = session.pop("dc_redir", "") or cfg["redirect_uri"] or _raiz_publica() + "/callback"
+    paso = "token exchange"
     try:
         r = requests.post(DC_TOKEN, data={
             "client_id": cfg["client_id"],
@@ -3528,24 +3529,38 @@ def callback():
             "code": codigo,
             "redirect_uri": destino,
         }, headers={"Accept": "application/json"}, timeout=15)
-        tokens = r.json()
+        try:
+            tokens = r.json()
+        except ValueError:
+            tokens = {}
+        if not isinstance(tokens, dict):
+            tokens = {}
         if r.status_code != 200 or "access_token" not in tokens:
-            raise ValueError(tokens.get("error_description") or tokens.get("error") or f"HTTP {r.status_code}")
+            error = str(tokens.get("error") or "")
+            detalle = str(tokens.get("error_description") or error or f"HTTP {r.status_code}")
+            if error == "invalid_client":
+                detalle = "Discord rejected the server's client credentials (invalid_client). The Discord client secret configured on the server is wrong or was reset."
+            raise ValueError(detalle)
+        paso = "profile"
         u = requests.get(DC_USUARIO, headers={"Authorization": "Bearer " + tokens["access_token"]}, timeout=15)
         u.raise_for_status()
         usuario = u.json()
         gremios = None
         miembro = None
         if cfg["guild_id"]:
-            g = requests.get(DC_GREMIOS, headers={"Authorization": "Bearer " + tokens["access_token"]}, timeout=15)
-            g.raise_for_status()
-            gremios = g.json()
+            paso = "server membership"
             m = requests.get(DC_MIEMBRO.format(cfg["guild_id"]), headers={"Authorization": "Bearer " + tokens["access_token"]}, timeout=15)
             if m.status_code == 200:
                 miembro = m.json()
+            if miembro is None:
+                paso = "server list"
+                g = requests.get(DC_GREMIOS, headers={"Authorization": "Bearer " + tokens["access_token"]}, timeout=15)
+                g.raise_for_status()
+                gremios = g.json()
     except (requests.RequestException, ValueError) as exc:
-        return render_template_string(LOGIN, listo=False, error="Discord sign-in failed: " + str(exc), redirect="", discord=None), 502
-    if cfg["guild_id"]:
+        print("24Brief Discord sign-in failed at " + paso + ": " + str(exc), flush=True)
+        return render_template_string(LOGIN, listo=False, error="Discord sign-in failed (" + paso + "): " + str(exc), redirect="", discord=None), 400
+    if cfg["guild_id"] and gremios is not None:
         ids = [str(x.get("id", "")) for x in gremios if isinstance(x, dict)] if isinstance(gremios, list) else []
         if cfg["guild_id"] not in ids:
             return render_template_string(LOGIN, listo=False, error="This Discord account is not a member of the ATC24 server, so it cannot sign in. Join the ATC24 Discord server, then press Try again.", redirect="", discord=None), 403
