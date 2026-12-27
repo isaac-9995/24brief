@@ -1800,7 +1800,7 @@ PAGINA = """
     <h3 id="clTitulo">What's new in 24Brief</h3>
     <p class="cl-fecha">December 26, 2026</p>
     <ul class="cl-lista">
-      <li><b>Our Team</b>New &ldquo;Our Team&rdquo; section on the main page: Isaac (@Aviator9995), Owner and Developer of 24Brief, and sweet_kid, Owner of AeroNav Charts, main partner of 24Brief.</li>
+      <li><b>Our Team</b>New &ldquo;Our Team&rdquo; section on the main page: Isaac (@Aviator9995), Owner and Developer of 24Brief; Awdev, Owner of awdevHardware, which provides 24Brief's hosting; and sweet_kid, Owner of AeroNav Charts, main partner of 24Brief.</li>
       <li><b>Borderless map + fullscreen</b>The live traffic map is now borderless, and a new button in the map controls puts it in fullscreen to fill your whole screen. Press it again or hit Esc to exit.</li>
       <li><b>VFR airspace rule</b>VFR flights must stay inside the origin airspace: Rockford, Cyprus, Izolirani, Orenji, Perth, Saint Barth, Grindavik or Sauthemptona. If the destination airport is outside it, the New flight box warns you and Generate briefing is disabled. Map airspace boundaries now use these ATC24 names too.</li>
       <li><b>IFR flight level rule</b>The New flight box now warns when an IFR flight level breaks the aeronautical rule: flying east requires an odd flight level (FL010, FL030, FL050) and flying west requires an even one (FL020, FL040, FL060). VFR flights are not affected.</li>
@@ -3318,7 +3318,7 @@ INICIO = """
   .tarjeta p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink2); }
   .tarjeta p em { font-style: normal; color: var(--magenta); font-weight: 700; }
   .tarjeta code { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 12px; background: var(--paper3); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--ink); }
-  .equipo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: 760px; }
+  .equipo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; max-width: 1040px; }
   .miembro { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 26px 22px 22px; box-shadow: 5px 5px 0 var(--shadow-card); }
   .miembro-pfp { width: 132px; height: 132px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--magenta); background: var(--paper3); }
   .miembro h3 { margin: 18px 0 3px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
@@ -3459,6 +3459,11 @@ INICIO = """
       <img class="miembro-pfp" src="/team-isaac.webp" alt="Isaac profile picture">
       <h3>Isaac<span class="handle">@Aviator9995</span></h3>
       <p class="rol">Owner and Developer of 24Brief</p>
+    </div>
+    <div class="miembro">
+      <img class="miembro-pfp" src="/team-awdev.webp" alt="Awdev profile picture">
+      <h3>Awdev</h3>
+      <p class="rol">Owner of awdevHardware, provides 24Brief's hosting</p>
     </div>
     <div class="miembro">
       <img class="miembro-pfp" src="/team-sweetkid.webp" alt="sweet_kid profile picture">
@@ -3997,6 +4002,15 @@ def login_bg():
 def team_isaac():
     return send_file(
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "team-isaac.webp"),
+        mimetype="image/webp",
+        max_age=86400,
+    )
+
+
+@app.route("/team-awdev.webp")
+def team_awdev():
+    return send_file(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "team-awdev.webp"),
         mimetype="image/webp",
         max_age=86400,
     )
