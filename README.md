@@ -5,7 +5,7 @@
 Flight dispatch and briefing web app for the ATC24 community (PTFS on Roblox). A single-file Flask app (`app.py`) with an inline HTML/CSS/JS frontend.
 
 Project page: https://isaac-9995.github.io/24brief/
-Live app: https://two4brief-1o1u.onrender.com/
+Live app: https://24brief.awdevhardware.app/
 
 ## Features
 
@@ -44,14 +44,19 @@ In the Discord Developer Portal add your callback URL (e.g. `http://127.0.0.1:50
 
 Never commit `discord.json` or any bot token.
 
-## Deploy on Render (free)
+## Hosting
 
-The repo includes `render.yaml` for a free Render web service.
+The live instance runs on an awdevHardware VPS at https://24brief.awdevhardware.app/ as a single systemd service (`24brief.service`, `app.py` on `PORT=8080` behind a reverse proxy), with the Discord credentials in `.env` (never committed). Public server status: https://status.awdevhardware.org/
 
-1. Open https://render.com/deploy?repo=https://github.com/isaac-9995/24brief and sign in with GitHub.
-2. Render creates the `24brief` blueprint. The only value to fill in is `DISCORD_CLIENT_SECRET` (copy `client_secret` from your local `discord.json`). Client ID, guild ID and the callback URL (`https://two4brief-1o1u.onrender.com/callback`) are already set in `render.yaml`.
-3. Add the callback URL (`https://<your-service>.onrender.com/callback`) in the Discord Developer Portal under **OAuth2 → Redirects** (keep `http://127.0.0.1:5000/callback` for local development).
-4. Free services sleep after 15 minutes without traffic; the first request takes about a minute to wake.
+Updating the live instance:
+
+```bash
+cd /opt/24brief && git pull
+/opt/24brief/.venv/bin/pip install -r requirements.txt   # only when requirements.txt changes
+systemctl restart 24brief
+```
+
+To self-host a copy, set the environment variables from the table above, add `https://<your-domain>/callback` in the Discord Developer Portal under **OAuth2 → Redirects** (keep `http://127.0.0.1:5000/callback` for local development), and run `python app.py` behind a reverse proxy on your chosen `PORT`.
 
 ## Credits
 

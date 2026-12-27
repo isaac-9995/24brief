@@ -149,9 +149,8 @@
     <span class="marca-txt">24<i>Brief</i><small>Flight Dispatch</small></span>
   </a>
   <div class="header-der">
-    <a class="pill amber" href="https://two4brief-1o1u.onrender.com/" target="_blank" rel="noopener">Open 24Brief</a>
+    <a class="pill amber" href="https://24brief.awdevhardware.app/" target="_blank" rel="noopener">Open 24Brief</a>
     <a class="pill" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
-    <a class="pill" href="https://render.com/deploy?repo=https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">Deploy on Render</a>
   </div>
 </header>
 
@@ -161,11 +160,10 @@
     <h1>Flight dispatch,<br><em>briefed in seconds.</em></h1>
     <p>24Brief is a free briefing and dispatch web app for the ATC24 community on PTFS: live traffic, filed flight plans, AeroNav charts, automatic route generation and a SimBrief-style OFP — in one place, in your browser.</p>
     <div class="acciones">
-      <a class="pill amber" href="https://two4brief-1o1u.onrender.com/" target="_blank" rel="noopener">Open 24Brief</a>
+      <a class="pill amber" href="https://24brief.awdevhardware.app/" target="_blank" rel="noopener">Open 24Brief</a>
       <a class="pill" href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">View on GitHub</a>
-      <a class="pill" href="https://render.com/deploy?repo=https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">Deploy your own</a>
     </div>
-    <a class="en-vivo" href="https://two4brief-1o1u.onrender.com/" target="_blank" rel="noopener"><i></i>Live now &middot; <b>two4brief-1o1u.onrender.com</b></a>
+    <a class="en-vivo" href="https://24brief.awdevhardware.app/" target="_blank" rel="noopener"><i></i>Live now &middot; <b>24brief.awdevhardware.app</b></a>
     <p class="nota">Discord sign-in required for the pilot client &middot; ATC24 members &middot; single-file Flask app</p>
   </div>
   <div class="panel" aria-hidden="true">
@@ -235,7 +233,7 @@
     <div class="tarjeta">
       <span class="num">09 / HOSTING</span>
       <h3>Free to host</h3>
-      <p>One Flask file in Python, four packages, no build step. This page lives on GitHub Pages and the app runs on a free Render web service.</p>
+      <p>One Flask file in Python, four packages, no build step. This page lives on GitHub Pages and the app runs on an awdevHardware VPS.</p>
     </div>
   </div>
 </section>
@@ -246,21 +244,21 @@
   <div class="pasos iguales">
     <div class="tarjeta">
       <span class="num">PRODUCTION INSTANCE</span>
-      <h3>Hosted on Render (free)</h3>
+      <h3>Hosted by awdevHardware</h3>
       <p>The pilot client is live at:</p>
-      <p><a class="enlace-vivo" href="https://two4brief-1o1u.onrender.com/" target="_blank" rel="noopener">https://two4brief-1o1u.onrender.com/</a></p>
-      <p style="margin-top:12px">The free instance sleeps after 15 minutes without traffic, so the first visit can take up to a minute to wake up. After that it loads instantly.</p>
+      <p><a class="enlace-vivo" href="https://24brief.awdevhardware.app/" target="_blank" rel="noopener">https://24brief.awdevhardware.app/</a></p>
+      <p style="margin-top:12px">Runs on an awdevHardware VPS, so it is always online with no cold starts.</p>
       <p>Signing in is done with Discord and is limited to members of the ATC24 server. The main page is public; the pilot client needs the Discord session.</p>
-      <p><a href="https://two4brief-1o1u.onrender.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> &middot; <a href="https://two4brief-1o1u.onrender.com/terms" target="_blank" rel="noopener">Terms of Service</a></p>
+      <p><a href="https://24brief.awdevhardware.app/privacy" target="_blank" rel="noopener">Privacy Policy</a> &middot; <a href="https://24brief.awdevhardware.app/terms" target="_blank" rel="noopener">Terms of Service</a></p>
     </div>
     <div class="tarjeta">
       <span class="num">SELF-HOSTING</span>
       <h3>Deploy your own copy</h3>
       <ol class="lista">
-        <li>Open <a href="https://render.com/deploy?repo=https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">render.com/deploy?repo=isaac-9995/24brief</a> and sign in with GitHub.</li>
-        <li>Render creates the <code>24brief</code> blueprint. The Discord client ID and guild ID are already set in <code>render.yaml</code>; just paste your <code>DISCORD_CLIENT_SECRET</code> from your local <code>discord.json</code>.</li>
-        <li>Add <code>https://&lt;your-service&gt;.onrender.com/callback</code> under <strong>OAuth2 &rarr; Redirects</strong> in the Discord Developer Portal.</li>
-        <li>Free services sleep after 15 minutes idle; the first request takes about a minute to wake.</li>
+        <li>Clone the repo: <code>git clone https://github.com/isaac-9995/24brief.git</code></li>
+        <li>Install dependencies with <code>pip install -r requirements.txt</code> and set the Discord credentials from the Configuration section below.</li>
+        <li>Add <code>https://&lt;your-domain&gt;/callback</code> under <strong>OAuth2 &rarr; Redirects</strong> in the Discord Developer Portal.</li>
+        <li>Run <code>python app.py</code> behind a reverse proxy on your chosen <code>PORT</code>.</li>
       </ol>
     </div>
   </div>
@@ -288,7 +286,7 @@ python app.py
         <tr><td>guild_id</td><td><code>DISCORD_GUILD_ID</code></td></tr>
         <tr><td>redirect_uri</td><td><code>DISCORD_REDIRECT_URI</code></td></tr>
       </table>
-      <p style="margin-top:10px">Add <code>http://127.0.0.1:5000/callback</code> (local) and <code>https://&lt;your-service&gt;.onrender.com/callback</code> (production) under <strong>OAuth2 &rarr; Redirects</strong> in the Discord Developer Portal, with the scopes <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code>.</p>
+      <p style="margin-top:10px">Add <code>http://127.0.0.1:5000/callback</code> (local) and <code>https://&lt;your-domain&gt;/callback</code> (production) under <strong>OAuth2 &rarr; Redirects</strong> in the Discord Developer Portal, with the scopes <code>identify</code>, <code>guilds</code> and <code>guilds.members.read</code>.</p>
     </div>
   </div>
 </section>
@@ -296,8 +294,8 @@ python app.py
 <footer>
   <span>24Brief &middot; Unofficial planner for ATC24 / PTFS. Not for real-world aviation.</span>
   <span class="footer-links">
-    <a href="https://two4brief-1o1u.onrender.com/privacy" target="_blank" rel="noopener">Privacy Policy</a>
-    <a href="https://two4brief-1o1u.onrender.com/terms" target="_blank" rel="noopener">Terms of Service</a>
+    <a href="https://24brief.awdevhardware.app/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+    <a href="https://24brief.awdevhardware.app/terms" target="_blank" rel="noopener">Terms of Service</a>
     <a href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
   </span>
   <button type="button" class="pill" id="temaBtn" aria-pressed="false">Dark mode</button>
