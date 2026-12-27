@@ -1790,6 +1790,7 @@ PAGINA = """
     <button type="button" class="version-link" id="versionBtn" title="View changelog">pre-release V2</button>
     <a class="pill" href="/privacy">Privacy Policy</a>
     <a class="pill" href="/terms">Terms of Service</a>
+    <a class="pill" href="https://status.awdevhardware.org/" target="_blank" rel="noopener">Server Status</a>
   </span>
 </footer>
 
@@ -2969,6 +2970,7 @@ LOGIN = """
       <div class="puerta-pie">
         <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
         <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+        <a href="https://status.awdevhardware.org/" target="_blank" rel="noopener">Server Status</a>
       </div>
     </section>
   </div>
@@ -3174,6 +3176,7 @@ LEGAL = """
   <div class="pills">
     <a class="pill" href="/privacy">Privacy Policy</a>
     <a class="pill" href="/terms">Terms of Service</a>
+    <a class="pill" href="https://status.awdevhardware.org/" target="_blank" rel="noopener">Server Status</a>
   </div>
 </footer>
 </body>
@@ -3478,6 +3481,7 @@ INICIO = """
   <span class="footer-links">
     <a class="pill" href="/privacy">Privacy Policy</a>
     <a class="pill" href="/terms">Terms of Service</a>
+    <a class="pill" href="https://status.awdevhardware.org/" target="_blank" rel="noopener">Server Status</a>
   </span>
 </footer>
 
