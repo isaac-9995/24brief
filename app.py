@@ -1365,6 +1365,9 @@ PAGINA = """
   .pill:hover { background: var(--ink); color: var(--paper); }
   .pill.amber { background: var(--magenta-fill); color: #fff; border-color: var(--ink); }
   .pill.amber:hover { background: var(--magenta-fill-h); color: #fff; }
+  .support-pill svg { width: 16px; height: 16px; flex-shrink: 0; color: #5865f2; }
+  .support-pill:hover { background: #5865f2; color: #fff; border-color: var(--ink); }
+  .support-pill:hover svg { color: #fff; }
   .ruta { display: flex; align-items: center; gap: 14px; font-size: clamp(34px, 4.2vw, 56px); font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
   .linea { flex: 1; position: relative; border-top: 2px dashed var(--ink2); height: 0; }
   .linea .avion { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); background: var(--paper2); padding: 0 12px; color: var(--magenta); font-size: .5em; line-height: 1; }
@@ -1534,6 +1537,10 @@ PAGINA = """
     </a>
   </div>
   <div class="header-der">
+    <a class="pill support-pill" href="https://discord.gg/Qdw33Avtvy" target="_blank" rel="noopener" title="Join the 24Brief Discord server">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+      Support
+    </a>
     {% if discord %}
     <div class="cuenta-mn" id="cuentaMn">
       <button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="true" aria-expanded="false" aria-controls="cuentaPop" title="Account">
@@ -3253,6 +3260,9 @@ INICIO = """
   .pill:hover { background: var(--ink); color: var(--paper); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-soft); }
   .pill.amber { background: var(--magenta-fill); color: #fff; }
   .pill.amber:hover { background: var(--magenta-fill-h); color: #fff; }
+  .support-pill svg { width: 16px; height: 16px; flex-shrink: 0; color: #5865f2; }
+  .support-pill:hover { background: #5865f2; color: #fff; border-color: var(--ink); }
+  .support-pill:hover svg { color: #fff; }
   .aero-pill { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 7px; border-radius: 10px; background: var(--paper2); border: 1.5px solid var(--ink); color: var(--ink2); text-decoration: none; font-size: 12.5px; font-weight: 600; box-shadow: 2px 2px 0 var(--shadow-soft); transition: transform .15s, box-shadow .15s, background .15s, color .15s; }
   .aero-pill b { color: var(--ink); font-weight: 700; }
   .aero-pill img { width: 26px; height: 26px; object-fit: contain; border-radius: 6px; background: #fff; display: block; border: 1px solid var(--line); }
@@ -3361,6 +3371,10 @@ INICIO = """
   </div>
   <div class="header-der">
     <a class="pill amber" href="{{ '/app' if discord else '/login' }}">Launch</a>
+    <a class="pill support-pill" href="https://discord.gg/Qdw33Avtvy" target="_blank" rel="noopener" title="Join the 24Brief Discord server">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.291.074.074 0 0 1 .078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .079.01c.12.098.246.198.373.292a.077.077 0 0 1-.007.128 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.04.107c.36.698.772 1.363 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.029zM8.02 15.331c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.211 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+      Support
+    </a>
     {% if discord %}
     <div class="cuenta-mn" id="cuentaMn">
       <button type="button" class="avatar-btn" id="avatarBtn" aria-haspopup="true" aria-expanded="false" aria-controls="cuentaPop" title="Account">
