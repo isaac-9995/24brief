@@ -227,12 +227,17 @@
       <p>Your Discord avatar sits in the header: manage your account details and active session, or sign out — in the same paper theme.</p>
     </div>
     <div class="tarjeta">
-      <span class="num">08 / DESIGN</span>
+      <span class="num">08 / 24STATS</span>
+      <h3>Public flight logbook</h3>
+      <p>Open to every signed-in ATC24 member: automatic flight logbook fed by 24data flight plans, airport passport beside an interactive route map, ATC controller stats, recent sessions and CSV/JSON export. Manual entries stay staff-only.</p>
+    </div>
+    <div class="tarjeta">
+      <span class="num">09 / DESIGN</span>
       <h3>Paper theme &amp; dark mode</h3>
       <p>An aeronautical-chart paper look with a boarding-pass sign-in page, a dark mode that remembers your choice, and built-in Privacy Policy and Terms of Service pages.</p>
     </div>
     <div class="tarjeta">
-      <span class="num">09 / HOSTING</span>
+      <span class="num">10 / HOSTING</span>
       <h3>Served by the backend</h3>
       <p>The app core and every image asset ship encrypted in one bundle that only the production server can unlock. This page lives on GitHub Pages and the app runs on an awdevHardware VPS.</p>
     </div>
@@ -249,13 +254,13 @@
       <p>The pilot client is live at:</p>
       <p><a class="enlace-vivo" href="https://24brief.awdevhardware.app/" target="_blank" rel="noopener">https://24brief.awdevhardware.app/</a></p>
       <p style="margin-top:12px">Runs on an awdevHardware VPS, so it is always online with no cold starts.</p>
-      <p>Signing in is done with Discord and is limited to members of the ATC24 server. The main page is public; the pilot client needs the Discord session.</p>
+      <p>Signing in is done with Discord and is limited to members of the ATC24 server. The main page is public; the pilot client and 24Stats need the Discord session.</p>
       <p><a href="https://24brief.awdevhardware.app/privacy" target="_blank" rel="noopener">Privacy Policy</a> &middot; <a href="https://24brief.awdevhardware.app/terms" target="_blank" rel="noopener">Terms of Service</a></p>
     </div>
     <div class="tarjeta">
       <span class="num">ACCESS &amp; PROTECTION</span>
       <h3>Members only, protected runtime</h3>
-      <p>The pilot client, 24Stats and the Staff panel sit behind Discord sign-in limited to the ATC24 server, with CSRF tokens, strict security headers and rate limits on every session.</p>
+      <p>The pilot client and 24Stats are open to every ATC24 member who signs in with Discord; the Staff panel is limited to staff. CSRF tokens, strict security headers and rate limits protect every session.</p>
       <p>All images are served by the backend from the encrypted bundle with hotlink protection, and automated crawlers and scrapers are refused at the door.</p>
     </div>
   </div>
