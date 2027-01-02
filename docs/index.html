@@ -110,6 +110,8 @@
   .kicker { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--magenta); }
   h2 { margin: 8px 0 22px; font-size: clamp(24px, 3vw, 34px); font-weight: 800; letter-spacing: -.03em; color: var(--ink); }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .grid.apps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tarjeta .pill { margin-top: 14px; }
   .tarjeta { background: var(--paper2); border: 1.5px solid var(--ink); border-radius: 14px; padding: 20px 22px; box-shadow: 5px 5px 0 var(--shadow-card); }
   .tarjeta .num { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--magenta); }
   .tarjeta h3 { margin: 8px 0 6px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
@@ -134,7 +136,7 @@
   .footer-links { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   @media (max-width: 900px) {
     .hero { grid-template-columns: minmax(0, 1fr); padding: 44px 20px 20px; }
-    .grid { grid-template-columns: minmax(0, 1fr); }
+    .grid, .grid.apps { grid-template-columns: minmax(0, 1fr); }
     .pasos, .pasos.iguales { grid-template-columns: minmax(0, 1fr); }
     section { padding: 36px 20px 8px; }
     header { padding: 13px 20px; }
@@ -187,59 +189,21 @@
   </div>
 </div>
 
-<section id="features">
-  <span class="kicker">What it does</span>
-  <h2>Everything for a quick, clean brief.</h2>
-  <div class="grid">
+<section id="apps">
+  <span class="kicker">Apps</span>
+  <h2>One account, two apps.</h2>
+  <div class="grid apps">
     <div class="tarjeta">
-      <span class="num">01 / LIVE MAP</span>
-      <h3>Live traffic &amp; world map</h3>
-      <p>Every aircraft on the AeroNav world tiles, fed by the 24data WebSocket with REST fallback. All 24 PTFS airports, enroute waypoints, airspace sector boundaries, click-to-inspect cards, drag to pan, scroll to zoom.</p>
+      <span class="num">01 / PILOT CLIENT</span>
+      <h3>24Brief</h3>
+      <p>Flight dispatch and briefing for ATC24 / PTFS: live traffic on the AeroNav world map, filed flight plans, AeroNav charts with ATIS and controllers, automatic routes and a SimBrief-style OFP with the Discord <code>/createflightplan</code> command. Sign in with Discord as an ATC24 member.</p>
+      <a class="pill amber" href="https://24brief.awdevhardware.app/" target="_blank" rel="noopener">Launch 24Brief</a>
     </div>
     <div class="tarjeta">
-      <span class="num">02 / FLIGHT PLANS</span>
-      <h3>Filed flight plans</h3>
-      <p>Flight plans submitted to ATC24 are streamed over the 24data WebSocket (<code>FLIGHT_PLAN</code> and <code>EVENT_FLIGHT_PLAN</code>), cached for 6 hours, matched to live aircraft (fuzzy callsign and pilot matching) and shown as a boarding-pass card with the filed callsign, route, aircraft and level.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">03 / BRIEFING</span>
-      <h3>SimBrief-style OFP</h3>
-      <p>An OFP with remarks, a Discord <code>/createflightplan</code> command and one-click copy buttons for both.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">04 / ROUTING</span>
-      <h3>Automatic routes</h3>
-      <p>Randomized Dijkstra over the AeroNav fixes network, with up to five SID/STAR-labelled route options and a reshuffle button. The SID and STAR charts for the selected route sit right under the map.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">05 / CHARTS</span>
-      <h3>Charts, ATIS &amp; controllers</h3>
-      <p>Chart catalog from AeroNav Charts (SID, STAR, APP, TAXI, REF and VFR sectionals), grouped by category for each airport, with every chart opening directly on AeroNav, plus online controllers and live ATIS from 24data.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">06 / IDENTITY</span>
-      <h3>Discord login for ATC24</h3>
-      <p>Sign in with Discord, restricted to ATC24 server members. Your Roblox username is read from your server nickname, your aircraft gets a <em>YOU</em> ring on the map and the map locates it automatically.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">07 / ACCOUNT</span>
-      <h3>Account menu</h3>
-      <p>Your Discord avatar sits in the header: manage your account details and active session, or sign out — in the same paper theme.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">08 / 24STATS</span>
-      <h3>Public flight logbook</h3>
-      <p>Open to every signed-in ATC24 member: automatic flight logbook fed by 24data flight plans, airport passport beside an interactive route map, ATC controller stats, recent sessions and CSV/JSON export. Manual entries stay staff-only.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">09 / DESIGN</span>
-      <h3>Paper theme &amp; dark mode</h3>
-      <p>An aeronautical-chart paper look with a boarding-pass sign-in page, a dark mode that remembers your choice, and built-in Privacy Policy and Terms of Service pages.</p>
-    </div>
-    <div class="tarjeta">
-      <span class="num">10 / HOSTING</span>
-      <h3>Served by the backend</h3>
-      <p>The app core and every image asset ship encrypted in one bundle that only the production server can unlock. This page lives on GitHub Pages and the app runs on an awdevHardware VPS.</p>
+      <span class="num">02 / FLIGHT LOGBOOK</span>
+      <h3>24Stats</h3>
+      <p>Your personal flight logbook and ATC controller stats: flights are tracked automatically from 24data flight plans and saved when you land, with an airport passport, interactive route map and live ATC sessions. Open to every signed-in ATC24 member.</p>
+      <a class="pill" href="https://24brief.awdevhardware.app/24stats" target="_blank" rel="noopener">Open 24Stats</a>
     </div>
   </div>
 </section>
