@@ -12,28 +12,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --paper: #f5f7fb;
-    --paper2: #ffffff;
-    --paper3: #f0f3f8;
-    --ink: #0f1c33;
-    --ink2: #475569;
-    --muted: #76839a;
-    --line: #e3e8f1;
-    --magenta: #c2185b;
-    --magenta-h: #a6144d;
-    --magenta-fill: #c2185b;
-    --magenta-fill-h: #a6144d;
-    --surface: #ffffff;
-    --header-bg: rgba(255, 255, 255, .84);
-    --shadow-1: 0 1px 2px rgba(15, 28, 51, .04), 0 10px 30px rgba(15, 28, 51, .06);
-    --shadow-2: 0 14px 40px rgba(15, 28, 51, .14);
-    --magenta-soft: rgba(194, 24, 91, .07);
-    --magenta-line: rgba(194, 24, 91, .34);
-    --amber: #ffc93c;
-    --cyan: #38bdf8;
-    --green: #15803d;
-  }
-  html[data-theme="dark"] {
     --paper: #0a1120;
     --paper2: #101a2e;
     --paper3: #16223a;
@@ -41,34 +19,56 @@
     --ink2: #a7b4c8;
     --muted: #7d8ba2;
     --line: #1d2a42;
-    --magenta: #f0468a;
-    --magenta-h: #ff5c9c;
-    --magenta-fill: #d92678;
-    --magenta-fill-h: #e8478f;
+    --magenta: #60a5fa;
+    --magenta-h: #93c5fd;
+    --magenta-fill: #2563eb;
+    --magenta-fill-h: #1d4ed8;
     --surface: #0d1628;
     --header-bg: rgba(10, 17, 32, .82);
     --shadow-1: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .3);
     --shadow-2: 0 14px 40px rgba(0, 0, 0, .5);
-    --magenta-soft: rgba(240, 70, 138, .12);
-    --magenta-line: rgba(240, 70, 138, .42);
+    --magenta-soft: rgba(96, 165, 250, .12);
+    --magenta-line: rgba(96, 165, 250, .42);
     --green: #4ade80;
+  }
+  html[data-theme="light"] {
+    --paper: #f5f7fb;
+    --paper2: #ffffff;
+    --paper3: #f0f3f8;
+    --ink: #0f1c33;
+    --ink2: #475569;
+    --muted: #76839a;
+    --line: #e3e8f1;
+    --magenta: #1d4ed8;
+    --magenta-h: #1e40af;
+    --magenta-fill: #2563eb;
+    --magenta-fill-h: #1d4ed8;
+    --surface: #ffffff;
+    --header-bg: rgba(255, 255, 255, .84);
+    --shadow-1: 0 1px 2px rgba(15, 28, 51, .04), 0 10px 30px rgba(15, 28, 51, .06);
+    --shadow-2: 0 14px 40px rgba(15, 28, 51, .14);
+    --magenta-soft: rgba(37, 99, 235, .07);
+    --magenta-line: rgba(37, 99, 235, .34);
+    --amber: #ffc93c;
+    --cyan: #38bdf8;
+    --green: #15803d;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body { margin: 0; background-color: var(--paper); background-image: radial-gradient(1200px 520px at 85% -8%, rgba(194, 24, 91, .07), transparent 62%); color: var(--ink); font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .2s, color .2s; }
-  html[data-theme="dark"] body { background-image: radial-gradient(1200px 520px at 85% -8%, rgba(240, 70, 138, .1), transparent 62%); }
+  body { margin: 0; background-color: var(--paper); background-image: radial-gradient(1200px 520px at 85% -8%, rgba(96, 165, 250, .1), transparent 62%); color: var(--ink); font-family: "Outfit", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .2s, color .2s; }
+  html[data-theme="light"] body { background-image: radial-gradient(1200px 520px at 85% -8%, rgba(37, 99, 235, .07), transparent 62%); }
   a { color: var(--ink); }
   header { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 32px; background: var(--header-bg); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
   .marca { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-  .logo-badge { width: 40px; height: 40px; border-radius: 12px; display: block; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(194, 24, 91, .16); flex-shrink: 0; }
+  .logo-badge { width: 40px; height: 40px; border-radius: 12px; display: block; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(37, 99, 235, .16); flex-shrink: 0; }
   .marca-txt { font-size: 22px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
   .marca-txt i { font-style: normal; color: var(--magenta); }
   .marca-txt small { display: block; font-size: 10px; font-weight: 600; letter-spacing: .04em; color: var(--muted); margin-top: 3px; }
   .header-der { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .pill { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper2); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none; transition: background .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s; white-space: nowrap; box-shadow: 0 1px 2px rgba(15, 28, 51, .04); }
   .pill:hover { border-color: var(--magenta-line); background: var(--magenta-soft); color: var(--magenta); transform: translateY(-1px); }
-  .pill.amber { background: var(--magenta-fill); color: #fff; border-color: var(--magenta-fill); box-shadow: 0 6px 16px rgba(194, 24, 91, .24); }
-  .pill.amber:hover { background: var(--magenta-fill-h); border-color: var(--magenta-fill-h); color: #fff; box-shadow: 0 8px 20px rgba(194, 24, 91, .3); }
+  .pill.amber { background: var(--magenta-fill); color: #fff; border-color: var(--magenta-fill); box-shadow: 0 6px 16px rgba(37, 99, 235, .24); }
+  .pill.amber:hover { background: var(--magenta-fill-h); border-color: var(--magenta-fill-h); color: #fff; box-shadow: 0 8px 20px rgba(37, 99, 235, .3); }
   .hero { max-width: 1160px; margin: 0 auto; padding: 68px 32px 30px; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 44px; align-items: center; }
   .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--magenta-line); background: var(--magenta-soft); color: var(--magenta); font-size: 11.5px; font-weight: 600; letter-spacing: .01em; }
   .hero h1 { margin: 18px 0 14px; font-size: clamp(38px, 5vw, 64px); line-height: 1.02; font-weight: 800; letter-spacing: -.04em; color: var(--ink); }
@@ -110,8 +110,8 @@
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   .grid.apps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tarjeta { background: var(--paper2); border: 1px solid var(--line); border-radius: 18px; padding: 24px 26px; box-shadow: var(--shadow-1); transition: border-color .15s, box-shadow .15s, transform .15s; }
-  .tarjeta:hover { border-color: var(--magenta-line); transform: translateY(-2px); box-shadow: 0 14px 34px rgba(15, 28, 51, .1); }
-  html[data-theme="dark"] .tarjeta:hover { box-shadow: 0 14px 34px rgba(0, 0, 0, .4); }
+  .tarjeta:hover { border-color: var(--magenta-line); transform: translateY(-2px); box-shadow: 0 14px 34px rgba(0, 0, 0, .4); }
+  html[data-theme="light"] .tarjeta:hover { box-shadow: 0 14px 34px rgba(15, 28, 51, .1); }
   .tarjeta .num { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; color: var(--magenta); }
   .tarjeta h3 { margin: 8px 0 8px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
   .tarjeta p { margin: 0; font-size: 14.5px; line-height: 1.65; color: var(--ink2); }
@@ -145,7 +145,7 @@
     footer { padding: 20px; }
   }
 </style>
-<script>try { if (localStorage.getItem('24brief-tema') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { }</script>
+<script>try { if (localStorage.getItem('24brief-tema') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) { }</script>
 </head>
 <body>
 <header>
@@ -259,14 +259,14 @@ served from memory, hotlink-protected</pre>
     <a href="https://24brief.awdevhardware.app/terms" target="_blank" rel="noopener">Terms of Service</a>
     <a href="https://github.com/isaac-9995/24brief" target="_blank" rel="noopener">GitHub</a>
   </span>
-  <button type="button" class="pill" id="temaBtn" aria-pressed="false">Dark mode</button>
+  <button type="button" class="pill" id="temaBtn" aria-pressed="true">Light mode</button>
 </footer>
 
 <script>
 (function () {
   var btn = document.getElementById('temaBtn');
   function aplicar(tema) {
-    if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    if (tema === 'light') document.documentElement.setAttribute('data-theme', 'light');
     else document.documentElement.removeAttribute('data-theme');
     if (btn) {
       btn.textContent = tema === 'dark' ? 'Light mode' : 'Dark mode';
@@ -274,11 +274,11 @@ served from memory, hotlink-protected</pre>
     }
   }
   function guardado() {
-    try { return localStorage.getItem('24brief-tema') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
+    try { return localStorage.getItem('24brief-tema') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; }
   }
   aplicar(guardado());
   if (btn) btn.addEventListener('click', function () {
-    var nuevo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    var nuevo = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
     try { localStorage.setItem('24brief-tema', nuevo); } catch (e) { }
     aplicar(nuevo);
   });
